@@ -157,18 +157,18 @@ function app_action_admin_enqueue_assets()
      */
     wp_localize_script('theme-admin-js-bundle', 'adminI18n', [
         // Thumbnail removal
-        'removeThumbnailTitle' => __('Remove Thumbnail?', 'lacadev'),
-        'removeThumbnailText' => __('Are you sure you want to remove this featured image?', 'lacadev'),
-        'removeThumbnailConfirm' => __('Yes, remove it', 'lacadev'),
-        'removeThumbnailCancel' => __('Cancel', 'lacadev'),
-        'removedTitle' => __('Removed!', 'lacadev'),
-        'removedText' => __('Featured image has been removed.', 'lacadev'),
-        'errorTitle' => __('Error!', 'lacadev'),
-        'failedRemove' => __('Failed to remove thumbnail.', 'lacadev'),
+        'removeThumbnailTitle' => __('Remove Thumbnail?', 'laca'),
+        'removeThumbnailText' => __('Are you sure you want to remove this featured image?', 'laca'),
+        'removeThumbnailConfirm' => __('Yes, remove it', 'laca'),
+        'removeThumbnailCancel' => __('Cancel', 'laca'),
+        'removedTitle' => __('Removed!', 'laca'),
+        'removedText' => __('Featured image has been removed.', 'laca'),
+        'errorTitle' => __('Error!', 'laca'),
+        'failedRemove' => __('Failed to remove thumbnail.', 'laca'),
         
         // UI labels
-        'chooseImage' => __('Choose image', 'lacadev'),
-        'setFeaturedImage' => __('Set featured image', 'lacadev'),
+        'chooseImage' => __('Choose image', 'laca'),
+        'setFeaturedImage' => __('Set featured image', 'laca'),
     ]);
 
     /**
@@ -238,48 +238,32 @@ function app_action_admin_enqueue_assets()
         }
 
         wp_localize_script('theme-admin-js-bundle', 'lacaProjectCharts', [
-            'primary'  => carbon_get_theme_option('primary_color_ad') ?: '#2ea2cc',
+            'primary'  => '#18181b', // Token --laca-accent đơn sắc
             'byStatus' => $by_status,
             'byMonth'  => $by_month,
         ]);
     }
-
-    // Enqueue front-end styles in admin area
-    //  Assets::enqueueStyle('theme-css-bundle', $template_dir . '/dist/styles/theme.css');
-
-    // Inject dynamic admin colors as CSS variables
-    $primary_color_ad = carbon_get_theme_option('primary_color_ad') ?: '#2ea2cc';
-    $secondary_color_ad = carbon_get_theme_option('secondary_color_ad') ?: '#1d2327';
-    $bg_color_ad = carbon_get_theme_option('bg_color_ad') ?: '#f0f0f1';
-    $text_color_ad = carbon_get_theme_option('text_color_ad') ?: '#3c434a';
-
-    $custom_css = "
-        :root {
-            --primary-color-ad: {$primary_color_ad};
-            --secondary-color-ad: {$secondary_color_ad};
-            --bg-color-ad: {$bg_color_ad};
-            --text-color-ad: {$text_color_ad};
-        }
-    ";
-    wp_add_inline_style('theme-admin-css-bundle', $custom_css);
 }
 
 /**
  * Preload critical assets in admin_head
  */
 add_action('admin_head', function() {
+    $theme_root_dir = dirname(get_stylesheet_directory());
     $theme_root_uri = dirname(get_stylesheet_directory_uri());
+    $dist_path = $theme_root_dir . '/dist/';
     $dist_url = $theme_root_uri . '/dist/';
     
-    // Preload important fonts
-    $fonts = [
-        'fonts/BeVietnamPro-Regular.bbe77399f9.ttf',
-        'fonts/BeVietnamPro-SemiBold.fbc3f74acb.ttf',
-        'fonts/Quicksand-Regular.61504eaec8.ttf',
-    ];
+    // Preload important fonts (qua filter lacadev_preload_fonts)
+    $fonts = apply_filters('lacadev_preload_fonts', []);
 
-    foreach ($fonts as $font) {
-        echo '<link rel="preload" href="' . $dist_url . $font . '" as="font" type="font/ttf" crossorigin>' . "\n";
+    foreach ($fonts as $font_rel) {
+        $font_path = $dist_path . ltrim($font_rel, '/');
+        if (file_exists($font_path)) {
+            $ext = pathinfo($font_rel, PATHINFO_EXTENSION);
+            $type = $ext === 'woff2' ? 'font/woff2' : ($ext === 'woff' ? 'font/woff' : 'font/ttf');
+            echo '<link rel="preload" href="' . $dist_url . ltrim($font_rel, '/') . '" as="font" type="' . esc_attr($type) . '" crossorigin>' . "\n";
+        }
     }
 }, 1);
 
@@ -339,6 +323,22 @@ function app_action_login_enqueue_assets()
     if (empty($login_logo_url)) {
         $login_logo_url = $resolveLogoUrl(carbon_get_theme_option('logo'));
     }
+    // Ô ghi đè trong Theme Options theo ngôn ngữ đang xem (vd login_user_label_en),
+    // rồi ô chung; trống thì rơi về câu __() — dịch bằng file .po của theme.
+    $login_lang = strpos(determine_locale(), 'en') === 0 ? 'en' : 'vi';
+    $pickLoginText = static function (string $key, string $default) use ($login_lang): string {
+        $value = carbon_get_theme_option("{$key}_{$login_lang}");
+        if (empty($value)) {
+            $value = carbon_get_theme_option($key);
+        }
+        return !empty($value) ? (string) $value : $default;
+    };
+
+    $login_logo_raw = carbon_get_theme_option('login_logo');
+    $login_logo_url = $resolveLogoUrl($login_logo_raw);
+    if (empty($login_logo_url)) {
+        $login_logo_url = $resolveLogoUrl(carbon_get_theme_option('logo'));
+    }
     $pickLoginI18n = static function (string $key, string $lang, string $fallback) {
         $value = carbon_get_theme_option("{$key}_{$lang}");
         if (empty($value)) {
@@ -348,24 +348,17 @@ function app_action_login_enqueue_assets()
         return !empty($value) ? $value : $fallback;
     };
 
-    $loginVi = [
-        'userLabel' => $pickLoginI18n('login_user_label', 'vi', 'Ai đang ghé trạm?'),
-        'userPlaceholder' => $pickLoginI18n('login_user_placeholder', 'vi', 'Điền tên hoặc email vào đây nhé'),
-        'passLabel' => $pickLoginI18n('login_password_label', 'vi', 'Chìa khóa'),
-        'passPlaceholder' => $pickLoginI18n('login_password_placeholder', 'vi', 'Nhập chìa khóa mở cửa'),
-        'welcomeText' => nl2br(sanitize_textarea_field($pickLoginI18n('login_welcome_text', 'vi', "Chào mừng về Trạm Laca!\nCắm sạc, pha trà và bắt đầu nào!"))),
-        'forgetPwd' => $pickLoginI18n('login_forgot_label', 'vi', 'Rớt chìa khoá?'),
-        'backToBlog' => $pickLoginI18n('login_back_label', 'vi', '← Rời khỏi Trạm'),
-    ];
-
-    $loginEn = [
-        'userLabel' => $pickLoginI18n('login_user_label', 'en', "Who's visiting the station?"),
-        'userPlaceholder' => $pickLoginI18n('login_user_placeholder', 'en', 'Enter name or email here'),
-        'passLabel' => $pickLoginI18n('login_password_label', 'en', 'The Key'),
-        'passPlaceholder' => $pickLoginI18n('login_password_placeholder', 'en', 'Enter your key to open'),
-        'welcomeText' => nl2br(sanitize_textarea_field($pickLoginI18n('login_welcome_text', 'en', "Welcome to Laca Station!\nCharge up, brew some tea and let's go!"))),
-        'forgetPwd' => $pickLoginI18n('login_forgot_label', 'en', 'Lost your key?'),
-        'backToBlog' => $pickLoginI18n('login_back_label', 'en', '← Leave the Station'),
+    $loginStrings = [
+        'userLabel'       => $pickLoginText('login_user_label', __('Ai đang ghé trạm?', 'laca')),
+        'userPlaceholder' => $pickLoginText('login_user_placeholder', __('Điền tên hoặc email vào đây nhé', 'laca')),
+        'passLabel'       => $pickLoginText('login_password_label', __('Chìa khóa', 'laca')),
+        'passPlaceholder' => $pickLoginText('login_password_placeholder', __('Nhập chìa khóa mở cửa', 'laca')),
+        // Chữ thuần, xuống dòng bằng \n — JS tự chèn <br> (không dùng innerHTML)
+        'welcomeText'     => wp_strip_all_tags($pickLoginText('login_welcome_text', __("Chào mừng về Trạm Laca!\nCắm sạc, pha trà và bắt đầu nào!", 'laca'))),
+        'forgetPwd'       => $pickLoginText('login_forgot_label', __('Rớt chìa khoá?', 'laca')),
+        'backToBlog'      => $pickLoginText('login_back_label', __('← Rời khỏi Trạm', 'laca')),
+        'langVi'          => _x('Vie', 'nút chọn tiếng Việt ở trang đăng nhập', 'laca'),
+        'langEn'          => _x('Eng', 'nút chọn tiếng Anh ở trang đăng nhập', 'laca'),
     ];
 
     /**
@@ -380,23 +373,9 @@ function app_action_login_enqueue_assets()
 
     wp_localize_script('theme-login-js-bundle', 'loginI18n', [
         'logoUrl' => $login_logo_url,
-        'locales' => [
-            'vi' => $loginVi,
-            'en' => $loginEn,
-        ],
-        'userLabel' => $loginVi['userLabel'],
-        'userPlaceholder' => $loginVi['userPlaceholder'],
-        'passLabel' => $loginVi['passLabel'],
-        'passPlaceholder' => $loginVi['passPlaceholder'],
-        'welcomeText' => $loginVi['welcomeText'],
-        'forgetPwd' => $loginVi['forgetPwd'],
-        'backToBlog' => $loginVi['backToBlog'],
-        'language' => get_bloginfo('language'),
+        'strings' => $loginStrings,
         'homeUrl' => home_url('/'),
     ]);
-
-    // Ensure placeholders can be overridden from Carbon Fields without requiring JS rebuild.
-    wp_add_inline_script('theme-login-js-bundle', "(function(){document.addEventListener('DOMContentLoaded',function(){var cfg=window.loginI18n||{};var locales=cfg.locales||{};var lang=(document.documentElement.lang||'').indexOf('en')!==-1?'en':'vi';var data=locales[lang]||locales.vi||{};var userPlaceholder=data.userPlaceholder||cfg.userPlaceholder||'';var passPlaceholder=data.passPlaceholder||cfg.passPlaceholder||'';var user=document.getElementById('user_login');var pass=document.getElementById('user_pass');if(user&&userPlaceholder){user.setAttribute('placeholder',userPlaceholder);}if(pass&&passPlaceholder){pass.setAttribute('placeholder',passPlaceholder);}});}());", 'after');
 
     /**
      * Enqueue styles.
@@ -489,28 +468,39 @@ function app_action_add_favicon()
 add_filter('script_loader_tag', function ($tag, $handle, $src) {
     // Scripts to defer (non-critical)
     // NOTE: theme-vendors-js is NOT deferred - it must load blocking to ensure Swal/dependencies are available
-    $defer_scripts = [
+    $default_defer = [
         'theme-js-bundle',
         'theme-admin-js-bundle',
         'theme-login-js-bundle',
         'theme-editor-js-bundle',
         'theme-archive-js',
-        'theme-comments-js'
+        'theme-comments-js',
+        'child-theme-js',
+        'sourcebuster-js',
+        'wc-order-attribution',
     ];
+    $defer_scripts = apply_filters('lacadev_defer_scripts', $default_defer);
 
     // Scripts to async (tracking, analytics)
-    $async_scripts = [
+    $default_async = [
         'google-analytics',
         'facebook-pixel',
         'hotjar'
     ];
+    $async_scripts = apply_filters('lacadev_async_scripts', $default_async);
 
-    if (in_array($handle, $defer_scripts)) {
-        return str_replace('<script ', '<script defer ', $tag);
+    if (in_array($handle, $defer_scripts, true)) {
+        if (strpos($tag, ' defer') === false) {
+            return str_replace('<script ', '<script defer ', $tag);
+        }
+        return $tag;
     }
 
-    if (in_array($handle, $async_scripts)) {
-        return str_replace('<script ', '<script async ', $tag);
+    if (in_array($handle, $async_scripts, true)) {
+        if (strpos($tag, ' async') === false) {
+            return str_replace('<script ', '<script async ', $tag);
+        }
+        return $tag;
     }
 
     return $tag;
@@ -520,17 +510,52 @@ add_filter('script_loader_tag', function ($tag, $handle, $src) {
  * Advanced style optimization
  */
 add_filter('style_loader_tag', function ($tag, $handle, $href) {
-    // Non-critical styles to load asynchronously
-    $non_critical_styles = [
-        'theme-single-css',
-        'fontawesome',
-        'google-fonts'
+    if (is_admin() || is_customize_preview() || wp_is_json_request() || (function_exists('is_feed') && is_feed())) {
+        return $tag;
+    }
+
+    // Chỉ chuyển sang async tải bất đồng bộ khi Critical CSS đã được in ở request này
+    if (empty($GLOBALS['lacadev_critical_css_inlined'])) {
+        return $tag;
+    }
+
+    $default_async = [
+        'theme-css-bundle',
+        'theme-styles',
     ];
+    $async_handles = apply_filters('lacadev_async_style_handles', $default_async);
 
-    // Note: theme-css-bundle is always loaded blocking to prevent layout issues.
-    // Critical CSS is inlined separately in wp_head for above-the-fold performance.
+    // Kiểm tra khớp handle chính xác hoặc tiền tố (ví dụ block-block-*)
+    $is_async = false;
+    foreach ($async_handles as $async_handle) {
+        if ($handle === $async_handle || (str_ends_with($async_handle, '*') && str_starts_with($handle, rtrim($async_handle, '*')))) {
+            $is_async = true;
+            break;
+        }
+    }
 
-    return $tag;
+    if (!$is_async) {
+        return $tag;
+    }
+
+    // Lấy media attribute gốc (nếu có, ví dụ woocommerce-smallscreen: only screen and (max-width: 768px))
+    $media = 'all';
+    if (preg_match('/media=[\'"]([^\'"]+)[\'"]/', $tag, $matches)) {
+        $media = esc_attr($matches[1]);
+    }
+
+    // CSP có 'unsafe-inline' và không có nonce trên frontend nên onload inline chạy an toàn
+    $async_tag = preg_replace(
+        '/<link\s+([^>]*?)media=[\'"][^\'"]*[\'"]([^>]*?)>/',
+        '<link $1media="print" onload="this.media=\'' . $media . '\';this.onload=null;"$2>',
+        $tag
+    );
+
+    if ($async_tag === $tag) {
+        $async_tag = str_replace('<link ', '<link media="print" onload="this.media=\'' . $media . '\';this.onload=null;" ', $tag);
+    }
+
+    return $async_tag . '<noscript>' . $tag . '</noscript>' . "\n";
 }, 10, 3);
 
 /**
@@ -548,10 +573,18 @@ add_action('wp_head', function() {
     $dist_url  = $theme_root_uri . '/dist/';
     
     // 1. Inline Critical CSS (prevents FOUC when theme.css is loaded async)
-    $critical_path = $dist_path . 'styles/critical.css';
-    if (file_exists($critical_path)) {
+    // Child có thể trả file critical riêng theo loại trang (nhỏ + đúng hơn 1 file chung).
+    $critical_path = apply_filters('lacadev_critical_css_path', $dist_path . 'styles/critical.css', $dist_path);
+    if (!file_exists($critical_path)) {
+        $critical_path = $dist_path . 'styles/critical.css';
+    }
+    // Tool sinh critical (yarn critical) cần CSS gốc dạng blocking để trích đủ rule —
+    // ?lacadev_no_critical=1 tắt inline + async cho request đó (chỉ ảnh hưởng tốc độ, không lộ dữ liệu).
+    $skip_critical = isset($_GET['lacadev_no_critical']); // phpcs:ignore WordPress.Security.NonceVerification
+    if (!$skip_critical && file_exists($critical_path)) {
         $critical_css = file_get_contents($critical_path);
         if ($critical_css) {
+            $GLOBALS['lacadev_critical_css_inlined'] = true;
             echo '<style id="critical-css">' . $critical_css . '</style>' . "\n";
         }
     }
@@ -562,19 +595,20 @@ add_action('wp_head', function() {
     }
 
     // 3. Preload Main CSS Bundle (if NOT using Critical CSS)
-    if (!file_exists($critical_path)) {
+    if (empty($GLOBALS['lacadev_critical_css_inlined'])) {
          echo '<link rel="preload" href="' . $dist_url . 'styles/theme.css" as="style">' . "\n";
     }
 
-    // 4. Preload important fonts
-    $fonts = [
-        'fonts/BeVietnamPro-Regular.bbe77399f9.ttf',
-        'fonts/BeVietnamPro-SemiBold.fbc3f74acb.ttf',
-        'fonts/Quicksand-Regular.61504eaec8.ttf',
-    ];
+    // 4. Preload important fonts (qua filter lacadev_preload_fonts)
+    $fonts = apply_filters('lacadev_preload_fonts', []);
 
-    foreach ($fonts as $font) {
-        echo '<link rel="preload" href="' . $dist_url . $font . '" as="font" type="font/ttf" crossorigin>' . "\n";
+    foreach ($fonts as $font_rel) {
+        $font_path = $dist_path . ltrim($font_rel, '/');
+        if (file_exists($font_path)) {
+            $ext = pathinfo($font_rel, PATHINFO_EXTENSION);
+            $type = $ext === 'woff2' ? 'font/woff2' : ($ext === 'woff' ? 'font/woff' : 'font/ttf');
+            echo '<link rel="preload" href="' . $dist_url . ltrim($font_rel, '/') . '" as="font" type="' . esc_attr($type) . '" crossorigin>' . "\n";
+        }
     }
 }, 1);
 
@@ -582,6 +616,11 @@ add_action('wp_head', function() {
  * Enhanced resource hints for performance
  */
 add_filter('wp_resource_hints', function ($hints, $relation_type) {
+    $custom_hints = apply_filters('lacadev_resource_hints', null, $relation_type);
+    if (is_array($custom_hints)) {
+        return $custom_hints;
+    }
+
     if ('preconnect' === $relation_type) {
         $hints[] = 'https://fonts.gstatic.com';
         $hints[] = 'https://ajax.googleapis.com';
@@ -593,8 +632,10 @@ add_filter('wp_resource_hints', function ($hints, $relation_type) {
     }
 
     if ('prefetch' === $relation_type && (is_home() || is_front_page())) {
-        // Prefetch likely next pages
-        $hints[] = get_permalink(get_option('page_for_posts'));
+        $page_for_posts = get_option('page_for_posts');
+        if ($page_for_posts) {
+            $hints[] = get_permalink($page_for_posts);
+        }
     }
 
     return $hints;

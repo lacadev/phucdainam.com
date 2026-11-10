@@ -36,7 +36,7 @@ class AdminSettings
 		// bên trong nên gọi không điều kiện ở đây là an toàn.
 		$this->restrictExtraSuperUserAccess();
 
-		$this->applyAdminColorVariables();
+		$this->addTrackerConfigParserScript();
 		$this->addDashboardContactWidget();
 		$this->removeDefaultWidgets();
 		$this->removeDashboardWidgets();
@@ -97,26 +97,6 @@ class AdminSettings
 		});
 	}
 
-	public function applyAdminColorVariables(): void
-	{
-		$printColors = static function () {
-			$primary = carbon_get_theme_option('primary_color_ad') ?: '#566a7f';
-			$secondary = carbon_get_theme_option('secondary_color_ad') ?: '#566a7f';
-			$bg = carbon_get_theme_option('bg_color_ad') ?: '#E6E4FC';
-			$text = carbon_get_theme_option('text_color_ad') ?: '#000';
-
-			echo '<style>:root{'
-				. '--primary-color-ad:' . esc_attr($primary) . ';'
-				. '--secondary-color-ad:' . esc_attr($secondary) . ';'
-				. '--bg-color-ad:' . esc_attr($bg) . ';'
-				. '--text-color-ad:' . esc_attr($text) . ';'
-				. '}</style>';
-		};
-
-		add_action('admin_head', $printColors);
-		add_action('login_head', $printColors);
-	}
-
 	public function disableCheckboxUseWeakPassword()
 	{
 		add_action('admin_enqueue_scripts', function () {
@@ -146,7 +126,7 @@ class AdminSettings
 					<a target="_blank" href="<?php echo AUTHOR['website'] ?>" title="<?php echo AUTHOR['name'] ?>"
 						style="opacity: 0.9; transition: opacity 0.2s;">
 						<img style="max-width: 160px; height: auto; display: block;"
-							src="<?php echo get_site_url() . '/wp-content/themes/lacadev/resources/images/dev/moomsdev-black.png' ?>"
+							src="<?php echo esc_url(get_template_directory_uri() . '/../resources/images/dev/moomsdev-black.png') ?>"
 							alt="<?php echo AUTHOR['name'] ?>">
 					</a>
 					<div style="margin-top: 20px; text-align: center;">
@@ -254,7 +234,7 @@ class AdminSettings
 		add_action('admin_bar_menu', static function ($wp_admin_bar) use ($author) {
 			$args = [
 				'id' => 'logo_author',
-				'title' => '<img src="' . get_site_url() . "/wp-content/themes/lacadev/resources/images/dev/moomsdev-white.png" . '" class="logo-admin-bar" alt="' . AUTHOR['name'] . '">',
+				'title' => '<img src="' . esc_url(get_template_directory_uri() . '/../resources/images/dev/moomsdev-white.png') . '" class="logo-admin-bar" alt="' . AUTHOR['name'] . '">',
 				'href' => $author['website'],
 				'meta' => [
 					'target' => '_blank',
@@ -433,11 +413,14 @@ class AdminSettings
 	{
 		return apply_filters('lacadev_extra_super_user_denied_laca_slugs', [
 			'laca-security',
+			'laca-2fa',
+			'laca-super-user',
 			'laca-recaptcha',
 			'laca-login-socials',
 			'laca-block-sync',
 			'lacadev-block-categories',
 			'laca-tracker',
+			'laca-discord-hub',
 		]);
 	}
 
@@ -549,7 +532,7 @@ class AdminSettings
 
 	public function setupErrorMessage()
 	{
-		$logoUrl = get_site_url() . "/wp-content/themes/lacadev/resources/images/dev/moomsdev-black.png";
+		$logoUrl = get_template_directory_uri() . '/../resources/images/dev/moomsdev-black.png';
 		$adminUrl = admin_url();
 		$website = AUTHOR['website'];
 		$authorName = AUTHOR['name'];
@@ -821,16 +804,16 @@ class AdminSettings
 
 	public function hidePostMenuDefault()
 	{
-		add_action('admin_init', function () {
+		add_action('admin_menu', function () {
 			remove_menu_page('edit.php');
-		});
+		}, 999);
 	}
 
 	public function hideCommentMenuDefault()
 	{
-		add_action('admin_init', function () {
+		add_action('admin_menu', function () {
 			remove_menu_page('edit-comments.php');
-		});
+		}, 999);
 	}
 
 	public function createAdminOptions()
@@ -839,16 +822,6 @@ class AdminSettings
 			$options = Container::make('theme_options', __('Laca Admin', 'laca'))
 				->set_page_file(__('laca-admin', 'laca'))
 				->set_page_menu_position(3)
-				->add_tab(__('ADMIN COLOR', 'laca'), [
-					Field::make('color', 'primary_color_ad', __('Primary color', 'laca'))
-						->set_width(25),
-					Field::make('color', 'secondary_color_ad', __('Secondary color', 'laca'))
-						->set_width(25),
-					Field::make('color', 'bg_color_ad', __('Background color', 'laca'))
-						->set_width(25),
-					Field::make('color', 'text_color_ad', __('Text color', 'laca'))
-						->set_width(25),
-				])
 				->add_tab(__('ADMIN', 'laca'), [
 					Field::make('checkbox', 'is_maintenance', __('Bật chế độ bảo trì', 'laca'))
 						->set_width(30),
@@ -968,61 +941,61 @@ class AdminSettings
 						->set_default_value('← Leave the Station'),
 				]);
 
-			Container::make('theme_options', __('Tools', 'laca'))
+			Container::make('theme_options', __('Tối ưu hóa', 'laca'))
 				->set_page_parent($options)
 				->set_page_file(__('laca-tools', 'laca'))
-				->add_tab(__('Optimization', 'laca'), [
+				->add_tab(__('Tối ưu hóa', 'laca'), [
 					// Disable unnecessary items
-					Field::make('separator', 'title_disable_unnecessary_items', __('Disable unnecessary items')),
-					Field::make('checkbox', 'disable_use_jquery_migrate', __('Disable jQuery Migrate', 'laca'))
+					Field::make('separator', 'title_disable_unnecessary_items', __('Tắt thành phần không cần thiết', 'laca')),
+					Field::make('checkbox', 'disable_use_jquery_migrate', __('Tắt jQuery Migrate', 'laca'))
 						->set_width(30),
 					Field::make('html', 'disable_use_jquery_migrate_desc')
 						->set_width(70)
 						->set_html('<i class="fa-regular fa-lightbulb-on"></i> jQuery Migrate là thư viện được sử dụng để duy trì hoạt động của các plugin và theme cũ. Nếu bạn không sử dụng plugin này, bạn có thể tắt nó để tăng tốc độ tải trang.'),
 
-					Field::make('checkbox', 'disable_gutenberg_css', __('Disable Gutenberg CSS', 'laca'))
+					Field::make('checkbox', 'disable_gutenberg_css', __('Tắt CSS Gutenberg', 'laca'))
 						->set_width(30),
 					Field::make('html', 'gutenberg_css_desc')
 						->set_width(70)
 						->set_html('<i class="fa-regular fa-lightbulb-on"></i> Gutenberg CSS là thư viện được sử dụng để duy trì hoạt động của các plugin và theme cũ. Nếu bạn không sử dụng plugin này, bạn có thể tắt nó để tăng tốc độ tải trang.'),
 
-					Field::make('checkbox', 'disable_classic_css', __('Disable Classic CSS', 'laca'))
+					Field::make('checkbox', 'disable_classic_css', __('Tắt CSS Classic', 'laca'))
 						->set_width(30),
 					Field::make('html', 'classic_css_desc')
 						->set_width(70)
 						->set_html('<i class="fa-regular fa-lightbulb-on"></i> Classic CSS là thư viện được sử dụng để duy trì hoạt động của các plugin và theme cũ. Nếu bạn không sử dụng plugin này, bạn có thể tắt nó để tăng tốc độ tải trang.'),
 
-					Field::make('checkbox', 'disable_emoji', __('Disable Emoji', 'laca'))
+					Field::make('checkbox', 'disable_emoji', __('Tắt Emoji', 'laca'))
 						->set_width(30),
 					Field::make('html', 'emoji_desc')
 						->set_width(70)
 						->set_html('<i class="fa-regular fa-lightbulb-on"></i> Emoji là thư viện được sử dụng để hiển thị các biểu tượng trong trang web. Nếu bạn không sử dụng plugin này, bạn có thể tắt nó để tăng tốc độ tải trang.'),
 
 					// Optimization Library
-					Field::make('separator', 'title_optimization_library', __('Optimization Library')),
-					Field::make('checkbox', 'enable_instant_page', __('Enable Instant-page', 'laca'))
+					Field::make('separator', 'title_optimization_library', __('Thư viện tối ưu', 'laca')),
+					Field::make('checkbox', 'enable_instant_page', __('Bật Instant-page', 'laca'))
 						->set_width(30),
 					Field::make('html', 'instant_page_desc')
 						->set_width(70)
 						->set_html('<i class="fa-regular fa-lightbulb-on"></i> Instant-Page là một thư viện cho phép bạn tải trước nội dung của trang được liên kết vào bộ nhớ trình duyệt chỉ bằng cách di chuyển qua liên kết. Khi bạn nhấp vào liên kết, nó cung cấp trải nghiệm tải nhanh đáng kể'),
 
-					Field::make('checkbox', 'enable_smooth_scroll', __('Enable Smooth-scroll', 'laca'))
+					Field::make('checkbox', 'enable_smooth_scroll', __('Bật cuộn mượt (Smooth-scroll)', 'laca'))
 						->set_width(30),
 					Field::make('html', 'smooth_scroll_desc')
 						->set_width(70)
 						->set_html('<i class="fa-regular fa-lightbulb-on"></i> Smooth-scroll là thư viện cho phép bạn tạo hiệu ứng cuộn mượt mà, cung cấp cho người dùng cảm giác điều hướng trang nhanh hơn.'),
 
 					// The function of lazy loading images
-					Field::make('separator', 'title_lazy_loading_images', __('The function of lazy loading images')),
+					Field::make('separator', 'title_lazy_loading_images', __('Tối ưu HTML & ảnh', 'laca')),
 					Field::make('html', 'lazy_loading_images_desc')
 						->set_width(70)
 						->set_html('<i class="fa-regular fa-lightbulb-on"></i> Nếu bạn muốn lazy load hình ảnh mỗi khi trang tải, hãy bật tính năng này. Chức năng này giúp trang web của bạn tải nhanh hơn'),
 
-					Field::make('checkbox', 'remove_comments', __('Remove comments from HTML, JavaScript, and CSS', 'laca')),
-					Field::make('checkbox', 'remove_xhtml_closing_tags', __('Remove XHTML closing tags from empty elements in HTML5', 'laca')),
-					Field::make('checkbox', 'remove_relative_domain', __('Remove relative domain from internal URLs', 'laca')),
-					Field::make('checkbox', 'remove_protocols', __('Remove protocols (HTTP: and HTTPS:) from all URLs', 'laca')),
-					Field::make('checkbox', 'support_multi_byte_utf_8', __('Support multi-byte UTF-8 encoding (if you see strange characters)', 'laca')),
+					Field::make('checkbox', 'remove_comments', __('Xoá comment trong HTML, JavaScript và CSS', 'laca')),
+					Field::make('checkbox', 'remove_xhtml_closing_tags', __('Bỏ thẻ đóng XHTML ở phần tử rỗng (HTML5)', 'laca')),
+					Field::make('checkbox', 'remove_relative_domain', __('Bỏ tên miền khỏi URL nội bộ', 'laca')),
+					Field::make('checkbox', 'remove_protocols', __('Bỏ giao thức (HTTP: và HTTPS:) khỏi mọi URL', 'laca')),
+					Field::make('checkbox', 'support_multi_byte_utf_8', __('Hỗ trợ mã hoá UTF-8 nhiều byte (khi thấy ký tự lạ)', 'laca')),
 					// Thêm các field tối ưu hóa mới
 					Field::make('checkbox', 'enable_advanced_resource_hints', __('Bật Advanced Resource Hints', 'laca'))
 						->set_width(30),
@@ -1047,42 +1020,9 @@ class AdminSettings
 					Field::make('html', 'enable_register_service_worker_desc')
 						->set_width(70)
 						->set_html('<i class="fa-regular fa-lightbulb-on"></i> Đăng ký service worker để tăng tốc tải trang và cache tài nguyên.'),
-				])
-				// Security
-				->add_tab(__('Security', 'laca'), [
-					// Enhance website security
-					Field::make('separator', 'title_enhance_website_security', __('Enhance website security')),
-					Field::make('checkbox', 'disable_rest_api', __('Disable REST API', 'laca'))
-						->set_width(30),
-					Field::make('html', 'disable_rest_api_desc')
-						->set_width(70)
-						->set_html('<i class="fa-regular fa-lightbulb-on"></i> REST API mặc định trong WordPress cho phép ứng dụng bên ngoài giao tiếp với WordPress để lấy dữ liệu hoặc đăng nội dung, bạn nên vô hiệu hóa nó cho mục đích bảo mật.'),
 
-					Field::make('checkbox', 'disable_xml_rpc', __('Disable XML RPC', 'laca'))
-						->set_width(30),
-					Field::make('html', 'disable_xml_rpc_desc')
-						->set_width(70)
-						->set_html('<i class="fa-regular fa-lightbulb-on"></i> XML-RPC là giao thức cho phép quản lý website từ xa thông qua ứng dụng như WordPress App hoặc Jetpack.<br> <b>Khuyến cáo:</b> Nên tắt hoàn toàn nếu không dùng tới.'),
-
-					Field::make('checkbox', 'disable_wp_embed', __('Disable Wp-Embed', 'laca'))
-						->set_width(30),
-					Field::make('html', 'disable_wp_embed_desc')
-						->set_width(70)
-						->set_html('<i class="fa-regular fa-lightbulb-on"></i> WP-Embed cho phép nội dung của trang WordPress được nhúng vào trang web khác thông qua oEmbed.<br> <b>Khuyến cáo:</b> Nếu không dùng, nên tắt để giảm thiểu tải không cần thiết.'),
-
-					Field::make('checkbox', 'disable_x_pingback', __('Disable X-Pingback', 'laca'))
-						->set_width(30),
-					Field::make('html', 'disable_x_pingback_desc')
-						->set_width(70)
-						->set_html('<i class="fa-regular fa-lightbulb-on"></i> X-Pingback là cơ chế thông báo giữa các blog (khi ai đó liên kết đến trang web).<br> <b>Khuyến cáo:</b> Nên tắt hoàn toàn nếu không dùng tới.'),
-
-					// Thêm các field bảo mật mới
-					Field::make('checkbox', 'enable_remove_wordpress_bloat', __('Loại bỏ bloat WordPress', 'laca'))
-						->set_width(30),
-					Field::make('html', 'enable_remove_wordpress_bloat_desc')
-						->set_width(70)
-						->set_html('<i class="fa-regular fa-lightbulb-on"></i> Loại bỏ các thành phần không cần thiết của WordPress để tăng bảo mật và hiệu suất.'),
-
+					// Tối ưu hóa Database & Bộ nhớ
+					Field::make('separator', 'title_database_memory_optimization', __('Tối ưu hóa Database & Bộ nhớ', 'laca')),
 					Field::make('checkbox', 'enable_optimize_database_queries', __('Tối ưu hóa truy vấn database', 'laca'))
 						->set_width(30),
 					Field::make('html', 'enable_optimize_database_queries_desc')
@@ -1115,7 +1055,7 @@ class AdminSettings
 				]);
 
 			// LacaDev Block Sync
-			Container::make('theme_options', __('🧩 LacaDev', 'laca'))
+			Container::make('theme_options', __('Đồng bộ Block', 'laca'))
 				->set_page_parent($options)
 				->set_page_file(__('laca-block-sync', 'laca'))
 				->add_fields([
@@ -1134,10 +1074,10 @@ class AdminSettings
 					Field::make('html', 'block_sync_endpoint_info', '')
 						->set_html(static function () {
 							$endpoint = rest_url('lacadev/v1/sync-block');
-							return '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:12px 16px;margin:8px 0">'
-								. '<p style="margin:0 0 6px;font-weight:600;color:#0369a1">🌐 Endpoint URL của site này:</p>'
-								. '<code style="font-size:13px;word-break:break-all;background:#e0f2fe;padding:6px 10px;border-radius:4px;display:block">' . esc_html($endpoint) . '</code>'
-								. '<p style="margin:8px 0 0;font-size:12px;color:#4b5563">Dán URL này vào trường <strong>Sync Endpoint URL</strong> trong project tương ứng trên lacadev.com.</p>'
+							return '<div style="background:#f4f4f5;border:1px solid #e4e4e7;border-radius:6px;padding:12px 16px;margin:8px 0">'
+								. '<p style="margin:0 0 6px;font-weight:600;color:#18181b">🌐 Endpoint URL của site này:</p>'
+								. '<code style="font-size:13px;word-break:break-all;background:#e4e4e7;color:#18181b;padding:6px 10px;border-radius:4px;display:block">' . esc_html($endpoint) . '</code>'
+								. '<p style="margin:8px 0 0;font-size:12px;color:#71717a">Dán URL này vào trường <strong>Sync Endpoint URL</strong> trong project tương ứng trên lacadev.com.</p>'
 								. '</div>';
 						}),
 
@@ -1146,33 +1086,33 @@ class AdminSettings
 					Field::make('html', 'block_catalog_key_display', __('Catalog Key', 'laca'))
 						->set_html(static function () {
 							$key = \App\Settings\BlockCatalogProvider::ensureApiKey();
-							return '<div style="background:#fefce8;border:1px solid #fde68a;border-radius:6px;padding:12px 16px;margin:8px 0">'
-								. '<p style="margin:0 0 6px;font-weight:600;color:#854d0e">🔑 Catalog Key của site này:</p>'
-								. '<code style="font-size:13px;word-break:break-all;background:#fef9c3;padding:6px 10px;border-radius:4px;display:block">' . esc_html($key) . '</code>'
-								. '<p style="margin:8px 0 0;font-size:12px;color:#4b5563">Chỉ cấu hình trên <strong>lacadev.com</strong> (hub) để hub đọc danh mục block từ <strong>chính site clients.lacadev.com này</strong> — không liên quan tới project của khách hàng.</p>'
+							return '<div style="background:#f4f4f5;border:1px solid #e4e4e7;border-radius:6px;padding:12px 16px;margin:8px 0">'
+								. '<p style="margin:0 0 6px;font-weight:600;color:#18181b">🔑 Catalog Key của site này:</p>'
+								. '<code style="font-size:13px;word-break:break-all;background:#e4e4e7;color:#18181b;padding:6px 10px;border-radius:4px;display:block">' . esc_html($key) . '</code>'
+								. '<p style="margin:8px 0 0;font-size:12px;color:#71717a">Chỉ cấu hình trên <strong>lacadev.com</strong> (hub) để hub đọc danh mục block từ <strong>chính site clients.lacadev.com này</strong> — không liên quan tới project của khách hàng.</p>'
 								. '</div>';
 						}),
 
 					Field::make('html', 'block_catalog_endpoint_info', '')
 						->set_html(static function () {
 							$endpoint = rest_url('lacadev/v1/blocks-catalog');
-							return '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:12px 16px;margin:8px 0">'
-								. '<p style="margin:0 0 6px;font-weight:600;color:#0369a1">🌐 Catalog Endpoint URL:</p>'
-								. '<code style="font-size:13px;word-break:break-all;background:#e0f2fe;padding:6px 10px;border-radius:4px;display:block">' . esc_html($endpoint) . '</code>'
+							return '<div style="background:#f4f4f5;border:1px solid #e4e4e7;border-radius:6px;padding:12px 16px;margin:8px 0">'
+								. '<p style="margin:0 0 6px;font-weight:600;color:#18181b">🌐 Catalog Endpoint URL:</p>'
+								. '<code style="font-size:13px;word-break:break-all;background:#e4e4e7;color:#18181b;padding:6px 10px;border-radius:4px;display:block">' . esc_html($endpoint) . '</code>'
 								. '</div>';
 						}),
 				]);
 
 			// Tracker Settings — kết nối gửi log về lacadev CMS
-			Container::make('theme_options', __('📡 Tracker', 'laca'))
+			Container::make('theme_options', __('Site Tracker', 'laca'))
 				->set_page_parent($options)
 				->set_page_file(__('laca-tracker', 'laca'))
 				->add_fields([
 					Field::make('html', 'tracker_info', '')
 						->set_html(
-							'<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:14px 16px;margin:8px 0">'
-							. '<p style="margin:0 0 8px;font-weight:600;color:#0369a1">📡 LacaDev Tracker</p>'
-							. '<p style="margin:0;font-size:13px;color:#374151">Gửi log tự động (cập nhật plugin/theme/core, xóa plugin, phát hiện file PHP lạ) về hệ thống quản lý dự án lacadev.com. '
+							'<div style="background:#f4f4f5;border:1px solid #e4e4e7;border-radius:6px;padding:14px 16px;margin:8px 0">'
+							. '<p style="margin:0 0 8px;font-weight:600;color:#18181b">📡 LacaDev Tracker</p>'
+							. '<p style="margin:0;font-size:13px;color:#71717a">Gửi log tự động (cập nhật plugin/theme/core, xóa plugin, phát hiện file PHP lạ) về hệ thống quản lý dự án lacadev.com. '
 							. 'Lấy <strong>Endpoint URL</strong> và <strong>Secret Key</strong> từ trang chi tiết project tương ứng trên lacadev.com.</p>'
 							. '</div>'
 						),
@@ -1186,18 +1126,48 @@ class AdminSettings
 							return '<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;padding:10px 14px;margin:8px 0;color:#c2410c;font-weight:600">⚠️ Chưa cấu hình — nhập Endpoint và Secret Key bên dưới để kích hoạt</div>';
 						}),
 
-					Field::make('separator', 'sep_tracker', __('Kết nối với lacadev.com', 'laca')),
+					Field::make('separator', 'sep_tracker_fast_config', __('⚡ Dán cấu hình nhanh từ Hub (Laca CMS)', 'laca')),
+
+					Field::make('textarea', 'laca_client_config_paste', __('Dán cấu hình JSON từ Hub', 'laca'))
+						->set_rows(4)
+						->set_attribute('placeholder', '{"hub_url": "...", "endpoint": "...", "project_id": "...", "keys": { ... }}')
+						->set_help_text('Dán toàn bộ mã JSON cấu hình sao chép từ Project Workspace trên Hub. Hệ thống sẽ tự động bóc tách và điền vào các trường bên dưới.'),
+
+					Field::make('separator', 'sep_tracker', __('Chi tiết kết nối & Khóa bảo mật (HMAC)', 'laca')),
 
 					Field::make('text', 'laca_tracker_endpoint', __('Tracker Endpoint URL', 'laca'))
 						->set_width(60)
 						->set_attribute('placeholder', 'https://lacadev.com/wp-json/laca/v1/tracker/log')
-						->set_help_text('REST URL của lacadev CMS. Copy từ trang Project → Tracker trên lacadev.com.'),
+						->set_help_text('REST URL của lacadev CMS. Tự động điền khi dán JSON cấu hình.'),
 
-					Field::make('text', 'laca_tracker_secret_key', __('Secret Key', 'laca'))
+					Field::make('text', 'laca_project_id', __('Public Project ID', 'laca'))
 						->set_width(40)
+						->set_attribute('placeholder', 'prj_xxxxxxx')
+						->set_help_text('Mã định danh dự án trên Hub (truyền trong header X-Laca-Project).'),
+
+					Field::make('text', 'laca_key_tracker', __('Tracker Key', 'laca'))
+						->set_width(33.33)
+						->set_attribute('type', 'password')
+						->set_attribute('placeholder', 'Key ký HMAC gửi log')
+						->set_help_text('Dùng để ký chữ ký HMAC khi gửi log và heartbeat lên Hub.'),
+
+					Field::make('text', 'laca_key_catalog', __('Block Catalog Key', 'laca'))
+						->set_width(33.33)
+						->set_attribute('type', 'password')
+						->set_attribute('placeholder', 'Key Block Marketplace')
+						->set_help_text('Dùng để xác thực tải block từ Hub hoặc nhận sync block.'),
+
+					Field::make('text', 'laca_key_remote', __('Remote Update Key', 'laca'))
+						->set_width(33.33)
+						->set_attribute('type', 'password')
+						->set_attribute('placeholder', 'Key nhận lệnh cập nhật từ xa')
+						->set_help_text('Dùng để xác thực lệnh cập nhật plugin/theme/core gửi từ Hub.'),
+
+					Field::make('text', 'laca_tracker_secret_key', __('Secret Key dự phòng (Legacy)', 'laca'))
+						->set_width(100)
 						->set_attribute('placeholder', 'sk_xxxxxxxx')
 						->set_attribute('type', 'password')
-						->set_help_text('Secret key riêng của project. Không chia sẻ key này.'),
+						->set_help_text('Secret key cũ dự phòng nếu không dùng chữ ký HMAC.'),
 
 					Field::make('separator', 'sep_tracker_deep_fim', __('Kiểm tra sâu (nâng cao)', 'laca')),
 
@@ -1258,8 +1228,13 @@ class AdminSettings
 						->set_width(25)
 						->set_default_value(true),
 
-					Field::make('text', 'recaptcha_score', __('Điểm tối thiểu (0.0 - 1.0)', 'laca'))
+					Field::make('checkbox', 'enable_recaptcha_contact', __('Kích hoạt cho Form liên hệ', 'laca'))
 						->set_width(25)
+						->set_default_value(true)
+						->set_help_text('Form tạo ở Laca Admin → Contact Form (shortcode [laca_contact_form]).'),
+
+					Field::make('text', 'recaptcha_score', __('Điểm tối thiểu (0.0 - 1.0)', 'laca'))
+						->set_width(50)
 						->set_default_value('0.5')
 						->set_attribute('type', 'number')
 						->set_attribute('step', '0.1')
@@ -1300,7 +1275,7 @@ class AdminSettings
 				->set_page_file(__('laca-login-socials', 'laca'))
 				->add_tab(__('Google', 'laca'), [
 					Field::make('html', 'login_socials_google_info', '')
-						->set_html('<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:14px 16px;margin:8px 0"><p style="margin:0 0 8px;font-weight:600;color:#0369a1">🔧 Đăng nhập bằng Google</p><p style="margin:0;font-size:13px;color:#374151">Cho phép người dùng đăng nhập vào site bằng tài khoản Google thay vì username/mật khẩu. Bạn cần tạo <strong>Client ID</strong> và <strong>Client Secret</strong> trên Google Cloud Console, dán vào bên dưới, rồi cấu hình <strong>Redirect URI</strong> (đã điền sẵn) trong đó.</p></div>'),
+						->set_html('<div style="background:#f4f4f5;border:1px solid #e4e4e7;border-radius:6px;padding:14px 16px;margin:8px 0"><p style="margin:0 0 8px;font-weight:600;color:#18181b">🔧 Đăng nhập bằng Google</p><p style="margin:0;font-size:13px;color:#71717a">Cho phép người dùng đăng nhập vào site bằng tài khoản Google thay vì username/mật khẩu. Bạn cần tạo <strong>Client ID</strong> và <strong>Client Secret</strong> trên Google Cloud Console, dán vào bên dưới, rồi cấu hình <strong>Redirect URI</strong> (đã điền sẵn) trong đó.</p></div>'),
 
 					Field::make('checkbox', 'enable_login_google', __('Bật Login Google', 'laca')),
 					Field::make('text', 'google_client_id', __('Client ID', 'laca'))
@@ -1322,13 +1297,13 @@ class AdminSettings
 								</h3>
 
 								<div style="display:grid;gap:14px">
-									<div style="background:#f8fafc;border-left:4px solid #3b82f6;padding:12px 16px;border-radius:4px">
-										<p style="margin:0 0 6px;font-weight:600;color:#1e40af">Bước 1: Tạo Project trên Google Cloud</p>
-										<p style="margin:0">Truy cập <a href="https://console.cloud.google.com/" target="_blank" style="color:#2563eb;text-decoration:underline">Google Cloud Console</a> ➔ Bấm chọn danh sách Project ở thanh trên cùng ➔ Chọn <strong>New Project</strong> ➔ Đặt tên website (VD: <code>' . esc_html(get_bloginfo('name')) . '</code>) ➔ Bấm <strong>Create</strong>.</p>
+									<div style="background:#f8fafc;border-left:4px solid #71717a;padding:12px 16px;border-radius:4px">
+										<p style="margin:0 0 6px;font-weight:600;color:#27272a">Bước 1: Tạo Project trên Google Cloud</p>
+										<p style="margin:0">Truy cập <a href="https://console.cloud.google.com/" target="_blank" style="color:#27272a;text-decoration:underline">Google Cloud Console</a> ➔ Bấm chọn danh sách Project ở thanh trên cùng ➔ Chọn <strong>New Project</strong> ➔ Đặt tên website (VD: <code>' . esc_html(get_bloginfo('name')) . '</code>) ➔ Bấm <strong>Create</strong>.</p>
 									</div>
 
-									<div style="background:#f8fafc;border-left:4px solid #3b82f6;padding:12px 16px;border-radius:4px">
-										<p style="margin:0 0 6px;font-weight:600;color:#1e40af">Bước 2: Cấu hình Màn hình đồng thuận (OAuth consent screen / Audience)</p>
+									<div style="background:#f8fafc;border-left:4px solid #71717a;padding:12px 16px;border-radius:4px">
+										<p style="margin:0 0 6px;font-weight:600;color:#27272a">Bước 2: Cấu hình Màn hình đồng thuận (OAuth consent screen / Audience)</p>
 										<ul style="margin:0;padding-left:18px">
 											<li>Ở menu bên trái, vào <strong>Audience</strong> (hoặc <strong>OAuth consent screen</strong>).</li>
 											<li>Chọn loại người dùng là <strong>External</strong> ➔ Bấm <strong>Create</strong> ➔ Điền tên App, Email hỗ trợ và Email nhà phát triển.</li>
@@ -1336,8 +1311,8 @@ class AdminSettings
 										</ul>
 									</div>
 
-									<div style="background:#f8fafc;border-left:4px solid #3b82f6;padding:12px 16px;border-radius:4px">
-										<p style="margin:0 0 6px;font-weight:600;color:#1e40af">Bước 3: Tạo OAuth Client ID & Nhập URL chính xác</p>
+									<div style="background:#f8fafc;border-left:4px solid #71717a;padding:12px 16px;border-radius:4px">
+										<p style="margin:0 0 6px;font-weight:600;color:#27272a">Bước 3: Tạo OAuth Client ID & Nhập URL chính xác</p>
 										<p style="margin:0 0 8px">Vào menu bên trái <strong>Clients</strong> (hoặc <strong>Credentials</strong>) ➔ Bấm <strong>+ Create Credentials</strong> ➔ Chọn <strong>OAuth client ID</strong> ➔ Application type chọn <strong>Web application</strong>.</p>
 										<div style="background:#f1f5f9;border:1px solid #cbd5e1;padding:10px 14px;border-radius:6px;margin:8px 0">
 											<p style="margin:0 0 6px"><strong>1. Authorized JavaScript origins:</strong></p>
@@ -1411,7 +1386,105 @@ class AdminSettings
 					Field::make('text', 'help_support_phone', __('Điện thoại/Zalo', 'laca')),
 					Field::make('text', 'help_support_email', __('Email', 'laca')),
 					Field::make('text', 'help_support_website', __('Website', 'laca')),
+				])
+				->add_tab(__('Vai trò Khách hàng', 'laca'), [
+					Field::make('html', 'client_role_desc')
+						->set_html('<div class="carbon-field-description">Vai trò <b>"Khách hàng" (laca_client)</b> cho phép người dùng biên tập nội dung (bài viết, trang, media, menu, xem form liên hệ, SEO) nhưng ẩn hoàn toàn các mục kỹ thuật (Plugins, Themes, Users, Tools, Cài đặt hệ thống, Laca Admin).</div>'),
+
+					Field::make('multiselect', 'laca_client_assigned_users', __('Gán vai trò Khách hàng cho người dùng', 'laca'))
+						->set_options(function () {
+							$users = get_users(['fields' => ['ID', 'user_login', 'display_name']]);
+							$options = [];
+							$superLogins = \App\Settings\AdminSettings::getSuperUserLogins();
+							foreach ($users as $u) {
+								if (in_array($u->user_login, $superLogins, true)) {
+									continue;
+								}
+								$options[(string) $u->ID] = "{$u->display_name} ({$u->user_login})";
+							}
+							return $options;
+						})
+						->set_help_text(__('Chọn các tài khoản thuộc nhóm khách hàng để áp dụng phân quyền an toàn.', 'laca')),
 				]);
+		});
+	}
+
+	/**
+	 * Script tự động phân tích JSON cấu hình khi dán vào ô laca_client_config_paste
+	 */
+	public function addTrackerConfigParserScript(): void
+	{
+		add_action('admin_footer', static function () {
+			$screen = get_current_screen();
+			if (!$screen || strpos((string) $screen->id, 'laca-tracker') === false) {
+				return;
+			}
+			?>
+			<script>
+			document.addEventListener('DOMContentLoaded', function () {
+				function setupParser() {
+					var textarea = document.querySelector('textarea[name*="laca_client_config_paste"]');
+					if (!textarea || textarea.dataset.parsedAttached) {
+						return;
+					}
+					textarea.dataset.parsedAttached = 'true';
+
+					function parseConfig() {
+						var raw = textarea.value.trim();
+						if (!raw || raw.charAt(0) !== '{') {
+							return;
+						}
+						try {
+							var data = JSON.parse(raw);
+							var setVal = function (fieldName, val) {
+								if (!val) return;
+								var input = document.querySelector('input[name*="' + fieldName + '"]');
+								if (input) {
+									input.value = val;
+									input.dispatchEvent(new Event('input', { bubbles: true }));
+									input.dispatchEvent(new Event('change', { bubbles: true }));
+								}
+							};
+
+							if (data.endpoint) {
+								setVal('laca_tracker_endpoint', data.endpoint);
+							} else if (data.hub_url) {
+								setVal('laca_tracker_endpoint', data.hub_url.replace(/\/+$/, '') + '/wp-json/laca/v1/tracker/log');
+							}
+
+							if (data.project_id) {
+								setVal('laca_project_id', data.project_id);
+							}
+
+							if (data.keys) {
+								if (data.keys.tracker) {
+									setVal('laca_key_tracker', data.keys.tracker);
+									setVal('laca_tracker_secret_key', data.keys.tracker);
+								}
+								if (data.keys.catalog) {
+									setVal('laca_key_catalog', data.keys.catalog);
+								}
+								if (data.keys.remote) {
+									setVal('laca_key_remote', data.keys.remote);
+								}
+							}
+						} catch (e) {
+							console.warn('[LacaDev Tracker] Không thể parse JSON cấu hình:', e);
+						}
+					}
+
+					textarea.addEventListener('input', parseConfig);
+					textarea.addEventListener('paste', function () {
+						setTimeout(parseConfig, 60);
+					});
+				}
+
+				setupParser();
+				var observer = new MutationObserver(setupParser);
+				observer.observe(document.body, { childList: true, subtree: true });
+			});
+			</script>
+			<?php
 		});
 	}
 }

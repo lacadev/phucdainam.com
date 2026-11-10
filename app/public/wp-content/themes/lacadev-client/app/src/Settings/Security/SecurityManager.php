@@ -29,6 +29,7 @@ class SecurityManager
     public function init(): void
     {
         add_action('admin_menu',            [$this, 'addMenu'], 20);
+        add_action('admin_init',            [$this, 'redirectLegacyTabs']);
         add_action('admin_enqueue_scripts', [$this, 'enqueueAssets']);
 
         // ── AJAX: Security Audit ───────────────────────────────────────────────
@@ -42,6 +43,7 @@ class SecurityManager
         add_action('wp_ajax_laca_malware_init',          [$this, 'ajaxMalwareInit']);
         add_action('wp_ajax_laca_malware_chunk',         [$this, 'ajaxMalwareChunk']);
         add_action('wp_ajax_laca_malware_result',        [$this, 'ajaxMalwareResult']);
+        add_action('wp_ajax_laca_malware_whitelist_add', [$this, 'ajaxMalwareWhitelistAdd']);
 
         // ── AJAX: Hidden User Scanner ─────────────────────────────────────────
         add_action('wp_ajax_laca_hidden_user_scan',      [$this, 'ajaxHiddenUserScan']);
@@ -52,11 +54,17 @@ class SecurityManager
         // ── AJAX: 2FA Master Toggle ────────────────────────────────────────────
         add_action('wp_ajax_laca_save_2fa_settings',     [$this, 'ajaxSave2faSettings']);
 
+        // ── AJAX: Security Hardening Settings ──────────────────────────────────
+        add_action('wp_ajax_laca_save_hardening_settings', [$this, 'ajaxSaveHardeningSettings']);
+
         // ── AJAX: Super User ─────────────────────────────────────────────────
         add_action('wp_ajax_laca_toggle_super_user',     [$this, 'ajaxToggleSuperUser']);
     }
 
     // ── Admin Menu ───────────────────────────────────────────────────────────
+
+    public const PAGE_2FA        = 'laca-2fa';
+    public const PAGE_SUPER_USER = 'laca-super-user';
 
     public function addMenu(): void
     {
@@ -68,13 +76,71 @@ class SecurityManager
             'laca-security',
             [$this, 'renderPage']
         );
+
+        // 2FA thuộc nhóm "Quản lý người dùng", Super User là menu riêng —
+        // tách khỏi trang Bảo mật (xem LacaAdminMenuOrganizer::GROUPS).
+        add_submenu_page(
+            'laca-admin',
+            __('Xác thực 2 bước (2FA)', 'laca'),
+            __('Xác thực 2 bước (2FA)', 'laca'),
+            'manage_options',
+            self::PAGE_2FA,
+            [$this, 'renderTwoFactorPage']
+        );
+
+        add_submenu_page(
+            'laca-admin',
+            __('Super User', 'laca'),
+            __('Super User', 'laca'),
+            'manage_options',
+            self::PAGE_SUPER_USER,
+            [$this, 'renderSuperUserPage']
+        );
+    }
+
+    /**
+     * Link cũ ?page=laca-security&tab=2fa|superuser → chuyển sang trang mới.
+     */
+    public function redirectLegacyTabs(): void
+    {
+        if (($_GET['page'] ?? '') !== 'laca-security') {
+            return;
+        }
+        $map = ['2fa' => self::PAGE_2FA, 'superuser' => self::PAGE_SUPER_USER];
+        $tab = sanitize_key($_GET['tab'] ?? '');
+        if (isset($map[$tab])) {
+            wp_safe_redirect(admin_url('admin.php?page=' . $map[$tab]));
+            exit;
+        }
+    }
+
+    public function renderTwoFactorPage(): void
+    {
+        echo '<div class="wrap"><h1>' . esc_html__('Xác thực 2 bước (2FA)', 'laca') . '</h1>';
+        echo '<div class="tab-content laca-security-tab-content">';
+        $this->render2faTab();
+        echo '</div></div>';
+        $this->renderInlineScripts();
+    }
+
+    public function renderSuperUserPage(): void
+    {
+        echo '<div class="wrap"><h1>' . esc_html__('Super User', 'laca') . '</h1>';
+        echo '<div class="tab-content laca-security-tab-content">';
+        $this->renderSuperUserTab();
+        echo '</div></div>';
+        $this->renderInlineScripts();
     }
 
     // ── Enqueue ──────────────────────────────────────────────────────────────
 
     public function enqueueAssets(string $hook): void
     {
-        if (!str_contains($hook, 'laca-security')) return;
+        if (!str_contains($hook, 'laca-security')
+            && !str_contains($hook, self::PAGE_2FA)
+            && !str_contains($hook, self::PAGE_SUPER_USER)) {
+            return;
+        }
         wp_add_inline_script('jquery', 'var lacaSecurity = ' . wp_json_encode([
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce'   => wp_create_nonce(self::NONCE),
@@ -87,21 +153,17 @@ class SecurityManager
     {
         $activeTab = sanitize_key($_GET['tab'] ?? 'audit');
         $tabs = [
-            'audit'   => '📊 Kiểm tra bảo mật',
-            'fim'     => '🗂️ Giám sát file',
-            'malware' => '🦠 Quét mã độc',
-            'users'   => '👥 User ẩn',
-            'login'   => '🔑 URL đăng nhập',
-            '2fa'     => '📱 2FA TOTP',
-            'superuser' => '👑 Super User',
+            'audit'     => 'Kiểm tra bảo mật',
+            'fim'       => 'Giám sát file',
+            'malware'   => 'Quét mã độc',
+            'users'     => 'User ẩn',
+            'login'     => 'URL đăng nhập',
+            'hardening' => 'Thiết lập bảo vệ',
         ];
         ?>
         <div class="wrap">
-            <h1>🔒 Bảo mật</h1>
-            <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:14px 16px;margin:8px 0">
-                <p style="margin:0 0 8px;font-weight:600;color:#0369a1">🔧 Bảo mật website</p>
-                <p style="margin:0;font-size:13px;color:#374151">Trang này tập hợp các công cụ giúp bảo vệ site: kiểm tra điểm bảo mật tổng quan, giám sát file bị thay đổi, quét mã độc, phát hiện tài khoản admin ẩn, đổi URL đăng nhập để tránh dò mật khẩu, và bật xác thực 2 bước (2FA) cho tài khoản quản trị.</p>
-            </div>
+            <h1>Bảo mật</h1>
+            <p class="laca-page-intro">Trang này tập hợp các công cụ giúp bảo vệ site: kiểm tra điểm bảo mật tổng quan, giám sát file bị thay đổi, quét mã độc, phát hiện tài khoản admin ẩn và đổi URL đăng nhập để tránh dò mật khẩu. Xác thực 2 bước (2FA) và Super User nằm ở menu riêng.</p>
             <nav class="nav-tab-wrapper">
                 <?php foreach ($tabs as $key => $label): ?>
                     <a href="<?php echo esc_url(add_query_arg(['page' => 'laca-security', 'tab' => $key], admin_url('admin.php'))); ?>"
@@ -110,16 +172,15 @@ class SecurityManager
                     </a>
                 <?php endforeach; ?>
             </nav>
-            <div class="tab-content" style="background:#fff;padding:24px;border:1px solid #c3c4c7;border-top:0;margin-top:0;">
+            <div class="tab-content laca-security-tab-content">
                 <?php
                 switch ($activeTab) {
-                    case 'audit':   $this->renderAuditTab();   break;
-                    case 'fim':     $this->renderFimTab();     break;
-                    case 'malware': $this->renderMalwareTab(); break;
-                    case 'users':   $this->renderUsersTab();   break;
-                    case 'login':   $this->renderLoginTab();   break;
-                    case '2fa':     $this->render2faTab();     break;
-                    case 'superuser': $this->renderSuperUserTab(); break;
+                    case 'audit':     $this->renderAuditTab();     break;
+                    case 'fim':       $this->renderFimTab();       break;
+                    case 'malware':   $this->renderMalwareTab();   break;
+                    case 'users':     $this->renderUsersTab();     break;
+                    case 'login':     $this->renderLoginTab();     break;
+                    case 'hardening': $this->renderHardeningTab(); break;
                 }
                 ?>
             </div>
@@ -136,8 +197,8 @@ class SecurityManager
         <h2>Kiểm tra bảo mật tổng quan</h2>
         <p>Đánh giá điểm bảo mật site theo nhiều hạng mục: WordPress Core, đăng nhập, server, HTTP headers...</p>
         <button id="btn-run-audit" class="button button-primary">▶ Chạy kiểm tra</button>
-        <div id="audit-progress" style="display:none;margin-top:12px;color:#666;font-style:italic;">Đang phân tích...</div>
-        <div id="audit-result" style="margin-top:20px;"></div>
+        <div id="audit-progress" class="laca-security-progress" style="display:none; /* động */">Đang phân tích...</div>
+        <div id="audit-result" class="laca-security-result"></div>
         <?php
     }
 
@@ -151,16 +212,16 @@ class SecurityManager
         <?php if ($status['has_baseline']): ?>
             <p>Baseline cuối: <strong><?php echo esc_html($status['baseline_time']); ?></strong>
                (<?php echo number_format($status['file_count']); ?> file)</p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-                <button id="btn-fim-scan" class="button button-primary">🔍 So sánh với baseline</button>
-                <button id="btn-fim-update" class="button button-secondary">🔄 Cập nhật baseline</button>
+            <div class="laca-security-flex">
+                <button id="btn-fim-scan" class="button button-primary">So sánh với baseline</button>
+                <button id="btn-fim-update" class="button button-secondary">Cập nhật baseline</button>
             </div>
         <?php else: ?>
             <p>Chưa có baseline. Nhấn <strong>Tạo baseline</strong> để ghi lại trạng thái file hiện tại.</p>
-            <button id="btn-fim-scan" class="button button-primary">📸 Tạo baseline</button>
+            <button id="btn-fim-scan" class="button button-primary">Tạo baseline</button>
         <?php endif; ?>
-        <div id="fim-progress" style="display:none;margin-top:12px;color:#666;font-style:italic;">Đang quét...</div>
-        <div id="fim-result" style="margin-top:20px;"></div>
+        <div id="fim-progress" class="laca-security-progress" style="display:none; /* động */">Đang quét...</div>
+        <div id="fim-result" class="laca-security-result"></div>
         <?php
     }
 
@@ -171,23 +232,25 @@ class SecurityManager
         ?>
         <h2>Quét mã độc hại</h2>
         <p>Phân tích PHP, JS, HTML, SVG tìm backdoor, shell, obfuscated code...</p>
-        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">
+        <div class="laca-security-flex">
             <div>
                 <strong>Loại file:</strong>
                 <?php foreach (['php' => 'PHP', 'js' => 'JavaScript', 'html' => 'HTML'] as $ext => $lbl): ?>
-                    <label style="margin-right:10px;">
+                    <label style="margin-right:10px; /* động */">
                         <input type="checkbox" name="scan_ext[]" value="<?php echo $ext; ?>" <?php echo $ext === 'php' ? 'checked' : ''; ?>>
                         <?php echo $lbl; ?>
                     </label>
                 <?php endforeach; ?>
             </div>
-            <button id="btn-malware-scan" class="button button-primary">🦠 Bắt đầu quét</button>
+            <button id="btn-malware-scan" class="button button-primary">Bắt đầu quét</button>
         </div>
-        <div id="malware-progress" style="display:none;margin-top:12px;">
-            <div id="malware-progress-bar" style="height:6px;background:#2271b1;width:0%;border-radius:3px;transition:width 0.3s;"></div>
-            <div id="malware-progress-text" style="margin-top:6px;color:#666;font-size:13px;"></div>
+        <div id="malware-progress" class="laca-security-progress" style="display:none; /* động */">
+            <div class="laca-progress" style="margin-top:12px;">
+                <div id="malware-progress-bar" class="laca-progress__bar" style="width:0%; /* động */"></div>
+            </div>
+            <div id="malware-progress-text" class="laca-progress-text"></div>
         </div>
-        <div id="malware-result" style="margin-top:20px;"></div>
+        <div id="malware-result" class="laca-security-result"></div>
         <?php
     }
 
@@ -198,9 +261,9 @@ class SecurityManager
         ?>
         <h2>Quét User Ẩn</h2>
         <p>Phát hiện tài khoản admin/user trong database nhưng bị ẩn khỏi màn hình Người dùng wp-admin.</p>
-        <button id="btn-user-scan" class="button button-primary">🔍 Quét ngay</button>
-        <div id="user-scan-progress" style="display:none;margin-top:12px;color:#666;font-style:italic;">Đang quét...</div>
-        <div id="user-scan-result" style="margin-top:20px;"></div>
+        <button id="btn-user-scan" class="button button-primary">Quét ngay</button>
+        <div id="user-scan-progress" class="laca-security-progress" style="display:none; /* động */">Đang quét...</div>
+        <div id="user-scan-result" class="laca-security-result"></div>
         <?php
     }
 
@@ -224,15 +287,15 @@ class SecurityManager
                 <td>
                     <span><?php echo esc_html($homeUrl); ?></span>
                     <input type="text" id="laca-login-slug" value="<?php echo esc_attr($slug); ?>"
-                           style="width:200px;" placeholder="my-login">
+                           class="laca-login-slug-input" placeholder="my-login">
                     <p class="description">⚠️ Lưu slug này cẩn thận — nếu quên sẽ không vào được admin!</p>
                 </td>
             </tr>
         </table>
-        <button id="btn-save-login" class="button button-primary">💾 Lưu cài đặt</button>
-        <span id="login-save-msg" style="margin-left:10px;"></span>
-        <div style="margin-top:20px;padding:14px;background:#fff3cd;border:1px solid #ffc107;border-radius:6px;">
-            <strong>⚠️ Lưu ý quan trọng:</strong>
+        <button id="btn-save-login" class="button button-primary">Lưu cài đặt</button>
+        <span id="login-save-msg" class="laca-ml-2"></span>
+        <div class="laca-alert laca-alert--warning" style="margin-top:20px;">
+            <p class="laca-alert__title">⚠️ Lưu ý quan trọng:</p>
             <ul style="margin:8px 0 0 20px;">
                 <li>Sau khi lưu, cài đặt chỉ có hiệu lực khi <strong>làm mới lại trang</strong> (do hook <code>plugins_loaded</code>).</li>
                 <li>Ghi nhớ slug mới trước khi lưu. Nếu quên, vào DB xóa option <code>laca_login_slug</code>.</li>
@@ -262,24 +325,24 @@ class SecurityManager
                 </td>
             </tr>
         </table>
-        <button id="btn-save-2fa" class="button button-primary">💾 Lưu cài đặt</button>
-        <span id="2fa-save-msg" style="margin-left:10px;"></span>
+        <button id="btn-save-2fa" class="button button-primary">Lưu cài đặt</button>
+        <span id="2fa-save-msg" class="laca-ml-2"></span>
 
         <hr style="margin:24px 0;">
         <h3>Trạng thái 2FA người dùng</h3>
         <?php
         $users = get_users(['role__in' => ['administrator', 'editor'], 'number' => 50]);
         if ($users): ?>
-        <table class="wp-list-table widefat fixed striped" style="max-width:600px;">
+        <table class="wp-list-table widefat fixed striped laca-security-table-sm">
             <thead><tr><th>User</th><th>Vai trò</th><th>2FA</th></tr></thead>
             <tbody>
             <?php foreach ($users as $u):
                 $enabled  = get_user_meta($u->ID, 'laca_2fa_enabled',  true);
                 $verified = get_user_meta($u->ID, 'laca_2fa_verified', true);
-                $status   = ($enabled && $verified) ? '<span style="color:green;">✓ Đã bật</span>' : '<span style="color:#999;">— Chưa bật</span>';
+                $status   = ($enabled && $verified) ? '<span class="laca-status-ok">✓ Đã bật</span>' : '<span class="laca-status-muted">— Chưa bật</span>';
             ?>
                 <tr>
-                    <td><?php echo esc_html($u->user_login); ?> <small style="color:#666;"><?php echo esc_html($u->user_email); ?></small></td>
+                    <td><?php echo esc_html($u->user_login); ?> <small class="laca-user-email"><?php echo esc_html($u->user_email); ?></small></td>
                     <td><?php echo esc_html(implode(', ', $u->roles)); ?></td>
                     <td><?php echo $status; ?></td>
                 </tr>
@@ -290,6 +353,75 @@ class SecurityManager
         <?php
     }
 
+    // ── Tab: Hardening ────────────────────────────────────────────────────────
+
+    private function renderHardeningTab(): void
+    {
+        $disableRestApi   = get_option('_disable_rest_api') === 'yes';
+        $disableXmlRpc    = get_option('_disable_xml_rpc') === 'yes';
+        $disableWpEmbed   = get_option('_disable_wp_embed') === 'yes';
+        $disableXPingback = get_option('_disable_x_pingback') === 'yes';
+        $removeBloat      = get_option('_enable_remove_wordpress_bloat') === 'yes';
+        ?>
+        <h2>Thiết lập bảo vệ hệ thống</h2>
+        <p>Vô hiệu hóa các endpoint và tính năng mặc định dễ bị khai thác tấn công nếu website không cần dùng đến.</p>
+        <table class="form-table">
+            <tr>
+                <th scope="row">REST API</th>
+                <td>
+                    <label>
+                        <input type="checkbox" id="laca-opt-disable-rest" <?php checked($disableRestApi); ?>>
+                        <strong>Tắt REST API đối với khách vãng lai</strong>
+                    </label>
+                    <p class="description">Chỉ người dùng đã đăng nhập mới có thể truy vấn REST API. Ngăn chặn quét thông tin người dùng và bài viết ngoài luồng.</p>
+                </td>
+            </tr>
+            <tr>
+                <th scope="row">XML-RPC</th>
+                <td>
+                    <label>
+                        <input type="checkbox" id="laca-opt-disable-xmlrpc" <?php checked($disableXmlRpc); ?>>
+                        <strong>Tắt hoàn toàn XML-RPC (xmlrpc.php)</strong>
+                    </label>
+                    <p class="description">XML-RPC thường bị bot lạm dụng để dò mật khẩu (brute-force) hoặc tấn công DDoS. Khuyến cáo tắt nếu không dùng app WordPress trên điện thoại.</p>
+                </td>
+            </tr>
+            <tr>
+                <th scope="row">WP-Embed</th>
+                <td>
+                    <label>
+                        <input type="checkbox" id="laca-opt-disable-wpembed" <?php checked($disableWpEmbed); ?>>
+                        <strong>Tắt WP-Embed</strong>
+                    </label>
+                    <p class="description">Tắt script wp-embed.js và các liên kết oEmbed khám phá nếu website không cần nhúng nội dung sang các blog khác.</p>
+                </td>
+            </tr>
+            <tr>
+                <th scope="row">X-Pingback</th>
+                <td>
+                    <label>
+                        <input type="checkbox" id="laca-opt-disable-pingback" <?php checked($disableXPingback); ?>>
+                        <strong>Tắt Header X-Pingback</strong>
+                    </label>
+                    <p class="description">Gỡ bỏ header thông báo pingback giúp tránh spam trackback và các cuộc tấn công khuếch đại pingback.</p>
+                </td>
+            </tr>
+            <tr>
+                <th scope="row">WordPress Bloat</th>
+                <td>
+                    <label>
+                        <input type="checkbox" id="laca-opt-remove-bloat" <?php checked($removeBloat); ?>>
+                        <strong>Loại bỏ thành phần thừa (Bloat) của WordPress</strong>
+                    </label>
+                    <p class="description">Gỡ bỏ emoji scripts, RSD link, wlwmanifest và thẻ generator version WordPress trong HTML header để tăng tính bảo mật và giảm tải.</p>
+                </td>
+            </tr>
+        </table>
+        <button id="btn-save-hardening" class="button button-primary">Lưu thiết lập bảo vệ</button>
+        <span id="hardening-save-msg" class="laca-ml-2"></span>
+        <?php
+    }
+
     // ── Tab: Super User ──────────────────────────────────────────────────────
 
     private function renderSuperUserTab(): void
@@ -297,11 +429,11 @@ class SecurityManager
         $users        = get_users(['orderby' => 'registered', 'order' => 'ASC']);
         $superLogins  = \App\Settings\AdminSettings::getSuperUserLogins();
         ?>
-        <h2>👑 Quản lý Super User</h2>
+        <h2>Quản lý Super User</h2>
         <p>Super User được ẩn khỏi danh sách Người dùng đối với người khác, và không bị áp các giới hạn quản trị (chế độ bảo trì, ẩn menu, khoá cập nhật...) mà site áp dụng cho user thường.
            Tài khoản mặc định <code><?php echo esc_html(SuperUserGuard::PROTECTED_LOGIN); ?></code> luôn là Super User —
            không Super User nào khác có thể xoá hoặc đổi quyền (role) của tài khoản này.</p>
-        <table class="wp-list-table widefat fixed striped" style="max-width:900px;">
+        <table class="wp-list-table widefat fixed striped laca-security-table-md">
             <thead><tr><th>User</th><th>Email</th><th>Vai trò</th>
                 <th title="Kiểm tra trực tiếp user_can($user, 'manage_options') — khác với cột Vai trò (chỉ đọc TÊN role, không chắc role đó còn thực sự giữ quyền manage_options hay đã bị tước bởi nguyên nhân khác).">manage_options?</th>
                 <th>Super User?</th><th>Hành động</th></tr></thead>
@@ -321,30 +453,30 @@ class SecurityManager
                     <td><strong><?php echo esc_html($u->user_login); ?></strong></td>
                     <td><?php echo esc_html($u->user_email); ?></td>
                     <td>
-                        <span style="color:#666;"><?php echo esc_html(implode(', ', $u->roles)); ?></span>
-                        <br><code style="font-size:10px;color:#999;" title="Giá trị thô usermeta wp_capabilities — đối chiếu khi cột manage_options? không khớp với Vai trò hiển thị."><?php echo esc_html(wp_json_encode($rawCaps)); ?></code>
+                        <span class="laca-user-roles"><?php echo esc_html(implode(', ', $u->roles)); ?></span>
+                        <br><code class="laca-security-code" title="Giá trị thô usermeta wp_capabilities — đối chiếu khi cột manage_options? không khớp với Vai trò hiển thị."><?php echo esc_html(wp_json_encode($rawCaps)); ?></code>
                     </td>
                     <td>
                         <?php if ($hasManageOptions): ?>
-                            <span style="color:#16a34a;">✓ Có</span>
+                            <span class="laca-status-ok">✓ Có</span>
                         <?php else: ?>
-                            <span style="color:#dc2626;font-weight:600;">✕ Không</span>
+                            <span class="laca-status-danger">✕ Không</span>
                         <?php endif; ?>
                     </td>
                     <td>
                         <?php if ($isSuper): ?>
-                            <span style="color:#7c3aed;font-weight:600;">👑 Super User</span>
+                            <span class="laca-status-super">Super User</span>
                         <?php else: ?>
-                            <span style="color:#999;">—</span>
+                            <span class="laca-status-muted">—</span>
                         <?php endif; ?>
                     </td>
                     <td>
                         <?php if ($isProtected): ?>
-                            <span style="color:#999;">🔒 Mặc định — không thể đổi</span>
+                            <span class="laca-status-muted">Mặc định — không thể đổi</span>
                         <?php elseif ($isSuper): ?>
-                            <button class="button btn-toggle-super" data-user-id="<?php echo esc_attr($u->ID); ?>" data-do-action="demote">↩️ Bỏ Super User</button>
+                            <button class="button btn-toggle-super" data-user-id="<?php echo esc_attr($u->ID); ?>" data-do-action="demote">Bỏ Super User</button>
                         <?php else: ?>
-                            <button class="button button-primary btn-toggle-super" data-user-id="<?php echo esc_attr($u->ID); ?>" data-do-action="promote">👑 Đặt Super User</button>
+                            <button class="button button-primary btn-toggle-super" data-user-id="<?php echo esc_attr($u->ID); ?>" data-do-action="promote">Đặt Super User</button>
                         <?php endif; ?>
                     </td>
                 </tr>
@@ -415,7 +547,7 @@ class SecurityManager
         echo '<p>Phát hiện <strong>' . (int) $r['total'] . ' thay đổi</strong> so với baseline <em>' . esc_html($r['base_time']) . '</em>:</p>';
         foreach (['modified' => '🟡 Đã sửa', 'added' => '🟢 Mới thêm', 'deleted' => '🔴 Đã xóa'] as $key => $label) {
             if (empty($r[$key])) continue;
-            echo '<h4 style="margin:12px 0 6px;">' . esc_html($label) . ' (' . count($r[$key]) . ')</h4>';
+            echo '<h4 class="laca-section-label" style="margin-top:12px; margin-bottom:6px; /* động */">' . esc_html($label) . ' (' . count($r[$key]) . ')</h4>';
             echo '<table class="wp-list-table widefat striped"><thead><tr><th>File</th><th>Thời gian</th></tr></thead><tbody>';
             foreach ($r[$key] as $f) {
                 echo '<tr><td><code>' . esc_html($f['path']) . '</code></td><td>' . esc_html($f['time']) . '</td></tr>';
@@ -434,8 +566,14 @@ class SecurityManager
         if (empty($exts)) $exts = ['php'];
         $files  = MalwareScanner::getFileList($exts);
         $scanId = 'laca_scan_' . uniqid();
+        $stats  = [
+            'core_matched'     => 0,
+            'plugins_matched'  => [],
+            'core_unavailable' => false,
+        ];
         set_transient($scanId . '_files',    $files,  600);
         set_transient($scanId . '_findings', [],      600);
+        set_transient($scanId . '_stats',    $stats,  600);
         wp_send_json_success(['scan_id' => $scanId, 'total' => count($files)]);
     }
 
@@ -446,13 +584,20 @@ class SecurityManager
         $offset   = (int) ($_POST['offset'] ?? 0);
         $files    = get_transient($scanId . '_files');
         $findings = get_transient($scanId . '_findings');
+        $stats    = get_transient($scanId . '_stats');
         if ($files === false) wp_send_json_error('Phiên đã hết hạn. Vui lòng thử lại.');
 
-        $chunk    = MalwareScanner::scanChunk($files, $offset, 50);
-        $findings = array_merge($findings, $chunk);
-        set_transient($scanId . '_findings', $findings, 600);
+        if (!is_array($stats)) {
+            $stats = [];
+        }
 
-        $next  = $offset + 50;
+        $size     = 100;
+        $chunkRes = MalwareScanner::scanChunkWithStats($files, $offset, $size, $stats);
+        $findings = array_merge($findings, $chunkRes['findings']);
+        set_transient($scanId . '_findings', $findings, 600);
+        set_transient($scanId . '_stats',    $chunkRes['stats'], 600);
+
+        $next  = $offset + $size;
         $total = count($files);
         wp_send_json_success([
             'done'        => $next >= $total,
@@ -469,13 +614,55 @@ class SecurityManager
         $scanId   = sanitize_text_field($_POST['scan_id'] ?? '');
         $findings = get_transient($scanId . '_findings');
         $files    = get_transient($scanId . '_files');
+        $stats    = get_transient($scanId . '_stats');
         if ($findings === false) wp_send_json_error('Phiên đã hết hạn.');
 
         $scanned = is_array($files) ? count($files) : 0;
+        if (!is_array($stats)) {
+            $stats = [];
+        }
+
         wp_send_json_success([
-            'html'     => MalwareScanner::renderResults($findings, $scanned),
+            'html'     => MalwareScanner::renderResults($findings, $scanned, $stats),
             'total'    => count($findings),
             'scan_id'  => $scanId,
+        ]);
+    }
+
+    public function ajaxMalwareWhitelistAdd(): void
+    {
+        $this->checkNonce();
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(__('Bạn không có quyền thực hiện thao tác này.', 'laca'));
+        }
+
+        $file = sanitize_text_field($_POST['file'] ?? '');
+        if (empty($file)) {
+            wp_send_json_error(__('Đường dẫn file không hợp lệ.', 'laca'));
+        }
+
+        $base = wp_normalize_path(ABSPATH);
+        $fullPath = $base . ltrim($file, '/');
+        if (!file_exists($fullPath) || !is_file($fullPath)) {
+            wp_send_json_error(__('File không tồn tại trên hệ thống.', 'laca'));
+        }
+
+        $hash = @hash_file('sha256', $fullPath);
+        if (!$hash) {
+            wp_send_json_error(__('Không thể tạo mã băm cho file.', 'laca'));
+        }
+
+        $whitelist = get_option('laca_malware_whitelist', []);
+        if (!is_array($whitelist)) {
+            $whitelist = [];
+        }
+
+        $whitelist[ltrim($file, '/')] = $hash;
+        update_option('laca_malware_whitelist', $whitelist);
+
+        wp_send_json_success([
+            'message' => __('Đã thêm vào danh sách an toàn.', 'laca'),
+            'file'    => $file,
         ]);
     }
 
@@ -515,6 +702,26 @@ class SecurityManager
         $enabled = !empty($_POST['enabled']) ? 1 : 0;
         update_option('laca_2fa_master_enabled', $enabled);
         wp_send_json_success($enabled ? '2FA đã bật toàn site.' : '2FA đã tắt.');
+    }
+
+    // Security Hardening Settings
+
+    public function ajaxSaveHardeningSettings(): void
+    {
+        $this->checkNonce();
+        $disableRestApi   = !empty($_POST['disable_rest']) ? 'yes' : 'no';
+        $disableXmlRpc    = !empty($_POST['disable_xmlrpc']) ? 'yes' : 'no';
+        $disableWpEmbed   = !empty($_POST['disable_wpembed']) ? 'yes' : 'no';
+        $disableXPingback = !empty($_POST['disable_pingback']) ? 'yes' : 'no';
+        $removeBloat      = !empty($_POST['remove_bloat']) ? 'yes' : 'no';
+
+        update_option('_disable_rest_api', $disableRestApi);
+        update_option('_disable_xml_rpc', $disableXmlRpc);
+        update_option('_disable_wp_embed', $disableWpEmbed);
+        update_option('_disable_x_pingback', $disableXPingback);
+        update_option('_enable_remove_wordpress_bloat', $removeBloat);
+
+        wp_send_json_success('Đã lưu thiết lập bảo vệ hệ thống thành công.');
     }
 
     // Super User
@@ -561,11 +768,6 @@ class SecurityManager
     private function renderInlineScripts(): void
     {
         ?>
-        <style>
-        .laca-scan-clean { padding:14px 18px;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;color:#166534;font-size:14px; }
-        .laca-scan-summary { padding:10px 16px;background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;margin-bottom:12px; }
-        #audit-result .audit-score-circle { display:inline-block;width:80px;height:80px;border-radius:50%;text-align:center;line-height:80px;font-size:22px;font-weight:700;border:4px solid;margin-right:16px; }
-        </style>
         <script>
         (function($){
             var ajaxUrl = lacaSecurity.ajaxUrl;
@@ -577,24 +779,29 @@ class SecurityManager
                 $('#audit-result').empty();
                 $.post(ajaxUrl, { action:'laca_security_audit', nonce }, function(res){
                     $('#audit-progress').hide();
-                    if (!res.success) { $('#audit-result').html('<p style="color:red;">'+res.data+'</p>'); return; }
+                    if (!res.success) { $('#audit-result').html('<p class="laca-status-danger">'+res.data+'</p>'); return; }
                     var d = res.data;
-                    var color = d.score >= 80 ? '#16a34a' : d.score >= 50 ? '#d97706' : '#dc2626';
+                    var color = d.score >= 80 ? 'var(--laca-success)' : d.score >= 50 ? 'var(--laca-warning)' : 'var(--laca-danger)';
                     var verdict = d.score >= 80 ? 'Tốt' : d.score >= 50 ? 'Trung bình' : 'Yếu';
-                    var html = '<div style="display:flex;align-items:center;margin-bottom:20px;">';
-                    html += '<div class="audit-score-circle" style="color:'+color+';border-color:'+color+';">'+d.score+'</div>';
+                    var html = '<div class="laca-security-flex" style="margin-bottom:20px;">';
+                    html += '<div class="laca-audit-score-circle" style="color:'+color+';border-color:'+color+';">'+d.score+'</div>';
                     html += '<div><strong style="font-size:18px;">'+verdict+'</strong><br>';
-                    html += '<span style="font-size:13px;color:#666;">Pass: '+d.pass+' | Fail: '+d.fail+' | Warning: '+d.warn+'</span></div></div>';
+                    html += '<span style="font-size:13px;color:var(--laca-fg-muted);">Đạt: '+d.pass+' · Lỗi: '+d.fail+' · Cảnh báo: '+d.warn+'</span></div></div>';
 
                     $.each(d.groups, function(cat, checks){
-                        html += '<h3 style="margin:16px 0 8px;border-bottom:1px solid #e5e7eb;padding-bottom:6px;">'+cat+'</h3>';
+                        html += '<h3 style="margin:16px 0 8px;border-bottom:1px solid var(--laca-border);padding-bottom:6px;">'+cat+'</h3>';
                         html += '<table class="wp-list-table widefat striped" style="margin-bottom:8px;"><tbody>';
                         $.each(checks, function(_, c){
                             var icon = c.status==='pass'?'✓':c.status==='fail'?'✗':c.status==='warn'?'⚠':'ℹ';
-                            var col  = c.status==='pass'?'#166534':c.status==='fail'?'#dc2626':c.status==='warn'?'#b45309':'#1e40af';
+                            var col  = c.status==='pass'?'var(--laca-success)':c.status==='fail'?'var(--laca-danger)':c.status==='warn'?'var(--laca-warning)':'var(--laca-accent-fg)';
                             html += '<tr><td style="width:24px;font-size:16px;color:'+col+';">'+icon+'</td>';
-                            html += '<td><strong>'+c.title+'</strong><br><span style="font-size:12px;color:#555;">'+c.desc+'</span></td>';
-                            html += '<td style="width:60px;text-align:right;font-size:12px;color:#999;">+'+c.points+'pt</td></tr>';
+                            // Mục chưa đạt: dòng chính là kết quả thật (desc), tiêu chí lùi xuống dòng phụ —
+                            // tránh đọc "HTTPS đang hoạt động" cạnh dấu ✗ rồi hiểu ngược.
+                            var ok = c.status === 'pass' || c.status === 'info';
+                            var main = ok ? c.title : c.desc;
+                            var sub  = ok ? c.desc : 'Tiêu chí: ' + c.title + (c.fix ? ' — Cách sửa: ' + c.fix : '');
+                            html += '<td><strong>'+main+'</strong><br><span style="font-size:12px;color:var(--laca-fg-muted);">'+sub+'</span></td>';
+                            html += '<td style="width:60px;text-align:right;font-size:12px;color:var(--laca-fg-subtle);">'+(c.status==='pass' ? '+'+c.points+'đ' : c.status==='info' ? '' : '0/'+c.points+'đ')+'</td></tr>';
                         });
                         html += '</tbody></table>';
                     });
@@ -674,6 +881,34 @@ class SecurityManager
                 if (errMsg) { $('#malware-progress').hide(); $('#malware-result').html('<p style="color:red;">'+errMsg+'</p>'); }
                 else { $('#malware-progress').hide(); }
             }
+
+            $(document).on('click', '.laca-btn-whitelist', function(e){
+                e.preventDefault();
+                var $btn = $(this);
+                var file = $btn.data('file');
+                if (!file) return;
+                if (!confirm('Bạn có chắc muốn đánh dấu an toàn cho file: ' + file + '?\nFile sẽ được bỏ qua trong các lần quét sau (trừ khi nội dung thay đổi).')) {
+                    return;
+                }
+                $btn.prop('disabled', true).text('Đang lưu...');
+                $.post(ajaxUrl, {
+                    action: 'laca_malware_whitelist_add',
+                    nonce: nonce,
+                    file: file
+                }, function(res){
+                    if (res.success) {
+                        var $tr = $btn.closest('tr');
+                        $tr.addClass('laca-scan-row-whitelisted');
+                        $btn.replaceWith('<span class="laca-scan-whitelisted"><span class="dashicons dashicons-yes-alt"></span> Đã an toàn</span>');
+                    } else {
+                        alert(res.data || 'Lỗi khi lưu.');
+                        $btn.prop('disabled', false).text('Đánh dấu an toàn');
+                    }
+                }).fail(function(){
+                    alert('Lỗi kết nối.');
+                    $btn.prop('disabled', false).text('Đánh dấu an toàn');
+                });
+            });
 
             // ── Hidden Users ──────────────────────────────────────────────────
             $('#btn-user-scan').on('click', function(){
@@ -758,6 +993,28 @@ class SecurityManager
                     $('#btn-save-2fa').prop('disabled',false);
                     if (res.success) { $('#2fa-save-msg').text('✓ '+res.data).css('color','green'); }
                     else             { $('#2fa-save-msg').text('✗ '+res.data).css('color','red'); }
+                });
+            });
+
+            // ── Hardening Settings ─────────────────────────────────────────────
+            $('#btn-save-hardening').on('click', function(){
+                $(this).prop('disabled', true);
+                $('#hardening-save-msg').text('Đang lưu...').css('color', '#666');
+                $.post(ajaxUrl, {
+                    action: 'laca_save_hardening_settings',
+                    nonce: nonce,
+                    disable_rest:     $('#laca-opt-disable-rest').is(':checked') ? 1 : 0,
+                    disable_xmlrpc:   $('#laca-opt-disable-xmlrpc').is(':checked') ? 1 : 0,
+                    disable_wpembed:  $('#laca-opt-disable-wpembed').is(':checked') ? 1 : 0,
+                    disable_pingback: $('#laca-opt-disable-pingback').is(':checked') ? 1 : 0,
+                    remove_bloat:     $('#laca-opt-remove-bloat').is(':checked') ? 1 : 0,
+                }, function(res){
+                    $('#btn-save-hardening').prop('disabled', false);
+                    if (res.success) {
+                        $('#hardening-save-msg').text('✓ ' + res.data).css('color', 'green');
+                    } else {
+                        $('#hardening-save-msg').text('✗ ' + res.data).css('color', 'red');
+                    }
                 });
             });
 

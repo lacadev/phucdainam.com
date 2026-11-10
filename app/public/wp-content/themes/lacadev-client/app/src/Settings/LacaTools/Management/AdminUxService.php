@@ -15,6 +15,36 @@ class AdminUxService
         add_action('admin_menu', [$this, 'registerUnattachedMediaMenu']);
         add_action('admin_notices', [$this, 'renderUnattachedMediaNotice']);
         $this->simplifyMerchantAdmin();
+        add_filter('get_user_metadata', [$this, 'defaultAdminLocale'], 10, 4);
+    }
+
+    /**
+     * Admin mặc định tiếng Việt cho user CHƯA tự chọn ngôn ngữ (meta "locale" rỗng).
+     *
+     * Chỉ chạm ngôn ngữ giao diện admin của user — không đổi Site Language nên
+     * frontend giữ nguyên. Không có gói ngôn ngữ "vi" thì bỏ qua để WP khỏi nạp
+     * locale không tồn tại.
+     *
+     * @param mixed  $value
+     * @return mixed
+     */
+    public function defaultAdminLocale($value, $objectId, $metaKey, $single)
+    {
+        static $checking = false;
+        if ($metaKey !== 'locale' || $value !== null || $checking) {
+            return $value;
+        }
+
+        $checking = true;
+        $stored = get_user_meta((int) $objectId, 'locale', true);
+        $checking = false;
+
+        if ($stored !== '' || !in_array('vi', get_available_languages(), true)) {
+            return $value;
+        }
+
+        // get_metadata_raw() tự lấy phần tử đầu khi $single.
+        return ['vi'];
     }
 
     /**
@@ -46,9 +76,9 @@ class AdminUxService
             return;
         }
 
-        echo '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:14px 16px;margin:8px 0">'
-            . '<p style="margin:0 0 8px;font-weight:600;color:#0369a1">🔧 Media Không Dùng</p>'
-            . '<p style="margin:0;font-size:13px;color:#374151">Danh sách này liệt kê các file ảnh/video đã tải lên nhưng chưa được gắn vào bài viết, trang hoặc sản phẩm nào. Bạn có thể xoá bớt để giải phóng dung lượng lưu trữ trên site.</p>'
+        echo '<div class="laca-alert laca-alert--info laca-mb-3">'
+            . '<p class="laca-alert__title">Media Không Dùng</p>'
+            . '<p class="laca-alert__description">Danh sách này liệt kê các file ảnh/video đã tải lên nhưng chưa được gắn vào bài viết, trang hoặc sản phẩm nào. Bạn có thể xoá bớt để giải phóng dung lượng lưu trữ trên site.</p>'
             . '</div>';
     }
 
@@ -83,30 +113,35 @@ class AdminUxService
         $email   = carbon_get_theme_option('help_support_email')   ?: (defined('AUTHOR') ? AUTHOR['email'] : '');
         $website = carbon_get_theme_option('help_support_website') ?: (defined('AUTHOR') ? AUTHOR['website'] : '');
         // Styles extracted to resources/styles/admin/_admin-help.scss
+        $has_custom_guide = has_action('laca_help_page_before_blocks');
         ?>
 
         <div class="wrap laca-help-wrap">
-            <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:14px 16px;margin:8px 0 16px">
-                <p style="margin:0 0 8px;font-weight:600;color:#0369a1">🔧 Trang trợ giúp dành cho bạn</p>
-                <p style="margin:0;font-size:13px;color:#374151">Đây là trang hướng dẫn sử dụng website dành cho khách hàng. Nội dung bên dưới do quản trị viên cấu hình riêng cho từng dự án tại <strong>Laca Admin &gt; Quản trị &amp; HD Sử dụng</strong>.</p>
+            <?php if (!$has_custom_guide) : ?>
+            <div class="laca-alert laca-alert--info laca-mb-3">
+                <p class="laca-alert__title">Trang trợ giúp dành cho bạn</p>
+                <p class="laca-alert__description">Đây là trang hướng dẫn sử dụng website dành cho khách hàng. Nội dung bên dưới do quản trị viên cấu hình riêng cho từng dự án tại <strong>Laca Admin &gt; Quản trị &amp; HD Sử dụng</strong>.</p>
             </div>
+            <?php endif; ?>
             <h1 class="laca-help-header">
                 <span>📖</span>
                 <?php echo esc_html($page_title); ?>
             </h1>
             <p class="laca-help-intro"><?php echo nl2br(esc_html($page_intro)); ?></p>
 
+            <?php do_action('laca_help_page_before_blocks'); ?>
+
             <div class="laca-help-grid">
                 <?php if (!empty($blocks)) : ?>
                     <?php foreach ($blocks as $block) : ?>
-                        <div class="laca-help-card" style="border-top-color: <?php echo esc_attr($block['border_color'] ?: '#2271b1'); ?>;">
+                        <div class="laca-help-card" style="border-top-color: <?php echo esc_attr($block['border_color'] ?: 'var(--laca-accent)'); ?>; /* động */">
                             <h3><?php echo esc_html($block['title']); ?></h3>
                             <div class="laca-help-card-content">
                                 <?php echo wpautop(wp_kses_post($block['content'])); ?>
                             </div>
                         </div>
                     <?php endforeach; ?>
-                <?php else : ?>
+                <?php elseif (!$has_custom_guide) : ?>
                     <div class="laca-help-card">
                         <h3>📝 Hướng dẫn mặc định</h3>
                         <p>Vui lòng vào <strong>Laca Admin &gt; Quản trị &amp; HD Sử dụng</strong> để cập nhật nội dung hướng dẫn cho khách hàng.</p>
@@ -139,17 +174,12 @@ class AdminUxService
      */
     private function simplifyMerchantAdmin(): void
     {
-        add_action('admin_head', function () {
+        add_filter('admin_body_class', function (string $classes): string {
             $superLogins = \App\Settings\AdminSettings::getSuperUserLogins();
             if (current_user_can('manage_options') && !in_array(wp_get_current_user()->user_login, $superLogins, true)) {
-                echo '<style>
-                    #toplevel_page_laca-admin { display: none !important; }
-                    #menu-settings, #menu-tools, #menu-plugins { display: none !important; }
-                    .update-nag, .notice-warning, .notice-info.is-dismissible { display: none !important; }
-                    #contextual-help-link-wrap { display: none !important; }
-                    #wp-admin-bar-updates, #wp-admin-bar-comments, #wp-admin-bar-new-content { display: none !important; }
-                </style>';
+                $classes .= ' is-merchant-admin';
             }
+            return $classes;
         });
     }
 }

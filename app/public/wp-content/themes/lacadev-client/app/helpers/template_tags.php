@@ -40,8 +40,24 @@ function getFieldImageUrl($name, $w, $h) {
     return getImageUrlById(get_field($name,'option'), $w, $h);
 }
 
+/**
+ * ID ảnh mặc định trong Theme Options. Field "default_image" thường đăng ký
+ * KHÔNG kèm hậu tố ngôn ngữ, nhưng getOption() luôn nối currentLanguage()
+ * (Polylang cũng define ICL_LANGUAGE_CODE) → thử key theo ngôn ngữ trước,
+ * rỗng thì đọc key gốc.
+ *
+ * @return int
+ */
+function getDefaultImageId() {
+    $id = getOption('default_image');
+    if (empty($id) && function_exists('carbon_get_theme_option')) {
+        $id = carbon_get_theme_option('default_image');
+    }
+    return (int) $id;
+}
+
 function getPostThumbnailUrl($postId, $width = null, $height = null) {
-    $defaultImage = getImageUrlById(getOption('default_image'), $width, $height);
+    $defaultImage = getImageUrlById(getDefaultImageId(), $width, $height);
     
     // If no default_image option is set, use theme default image
     if (empty($defaultImage)) {
@@ -273,7 +289,52 @@ function thePostTypePagination($query, $post_type) {
     }
 }
 
-// Breadcrumb
+// Breadcrumb wrapper: Laca SEO (phase 3) -> Rank Math -> empty
+function laca_seo_breadcrumbs(): void {
+    laca_seo_the_breadcrumbs();
+}
+
+/**
+ * Render breadcrumbs HTML.
+ * When Rank Math is active and force frontend is NOT enabled, delegating to Rank Math
+ * ensures 100% untouched live UI.
+ */
+function laca_seo_the_breadcrumbs(): void {
+    echo laca_seo_get_breadcrumbs();
+}
+
+/**
+ * Retrieve breadcrumbs HTML string.
+ */
+function laca_seo_get_breadcrumbs(array $args = []): string {
+    // If Rank Math is active and not forced, delegate directly to Rank Math
+    if (\App\Features\LacaSeo\Core\Helper::isRankMathActive() && !\App\Features\LacaSeo\Core\Helper::isForceFrontend()) {
+        if (function_exists('rank_math_get_breadcrumbs')) {
+            return rank_math_get_breadcrumbs($args);
+        }
+        if (function_exists('rank_math_the_breadcrumbs')) {
+            ob_start();
+            rank_math_the_breadcrumbs();
+            return (string) ob_get_clean();
+        }
+    }
+
+    $breadcrumbs = new \App\Features\LacaSeo\Frontend\Breadcrumbs();
+    return $breadcrumbs->getBreadcrumb($args);
+}
+
+// WHY: Plugin Rank Math loads before theme, so if RM is active its functions already exist; these shims only register when RM is inactive to maintain backward compatibility without fatal collision.
+if (!function_exists('rank_math_the_breadcrumbs')) {
+    function rank_math_the_breadcrumbs(): void {
+        echo laca_seo_get_breadcrumbs();
+    }
+}
+if (!function_exists('rank_math_get_breadcrumbs')) {
+    function rank_math_get_breadcrumbs(array $args = []): string {
+        return laca_seo_get_breadcrumbs($args);
+    }
+}
+
 function theBreadcrumb() {
     get_template_part('template-parts/breadcrumb');
 }
