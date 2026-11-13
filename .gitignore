@@ -10,3 +10,4 @@ conf/
 .envrc
 .DS_Store
 local-phpinfo.php
+app/public/wp-content/laca-backups/
