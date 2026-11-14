@@ -4,6 +4,7 @@
 .footer-contact-form {
   padding: 6rem 0;
   background-color: $primaryColor;
+  overflow-x: clip;
 
   .bcf__inner {
     display: flex;
@@ -188,6 +189,7 @@
   position: relative;
   font-family: inherit;
   z-index: 1;
+  overflow-x: clip;
 
   &__main {
     padding: 4rem 0;
@@ -230,12 +232,20 @@
     justify-content: space-between;
     flex-wrap: wrap;
     margin: 0 -1.5rem;
+
+    @include maxWidth($md) {
+      margin: 0;
+    }
   }
 
   &__col {
     padding: 0 1.5rem;
     margin-bottom: 3rem;
     width: 100%;
+
+    @include maxWidth($md) {
+      padding: 0;
+    }
 
     @media (min-width: 768px) {
       &--about, &--contact {

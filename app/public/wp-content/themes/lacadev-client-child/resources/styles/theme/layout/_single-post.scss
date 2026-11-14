@@ -122,9 +122,27 @@ $post-color-bg-light:   #f8f8f8;
             margin-bottom: 1.4em;
         }
 
+        figure,
+        .wp-block-image,
+        .wp-block-image figure,
+        .wp-block-image .aligncenter,
+        .wp-block-image .alignleft,
+        .wp-block-image .alignright {
+            max-width: 100%;
+            box-sizing: border-box;
+
+            @include maxWidth($lg) {
+                display: block;
+                width: auto !important;
+                max-width: 100% !important;
+                margin-left: auto;
+                margin-right: auto;
+            }
+        }
+
         img {
             max-width: 100%;
-            height: auto;
+            height: auto !important;
             border-radius: 0.4rem;
             display: block;
             margin: 0 auto 1.6rem;
@@ -134,8 +152,17 @@ $post-color-bg-light:   #f8f8f8;
             }
         }
 
-        figcaption {
+        figcaption,
+        .wp-block-image figcaption,
+        .wp-block-image .aligncenter > figcaption,
+        .wp-block-image .alignleft > figcaption,
+        .wp-block-image .alignright > figcaption {
             font-size: rem(16);
+
+            @include maxWidth($lg) {
+                display: block;
+                max-width: 100%;
+            }
 
             @include maxWidth($sm) {
                 font-size: rem(14);

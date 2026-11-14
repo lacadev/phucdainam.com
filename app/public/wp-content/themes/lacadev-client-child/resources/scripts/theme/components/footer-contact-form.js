@@ -20,27 +20,31 @@ const bindFooterContactForm = () => {
 			button.disabled = true;
 
 			try {
-				const response = await fetch( form.action, {
-					method: 'POST',
-					body: new FormData( form ),
-					credentials: 'same-origin',
-				} );
+				const response = await fetch(
+					form.getAttribute( 'action' ) || '',
+					{
+						method: 'POST',
+						body: new FormData( form ),
+						credentials: 'same-origin',
+					}
+				);
 
 				const result = await response.json();
 				message.removeAttribute( 'hidden' );
 
 				if ( result.success ) {
-					message.textContent = result.data || 'Gửi thành công!';
+					message.textContent =
+						result.data || form.dataset.msgSuccess || '';
 					message.className = 'bcf__msg bcf__msg--ok';
 					form.reset();
 				} else {
 					message.textContent =
-						result.data || 'Có lỗi, vui lòng thử lại.';
+						result.data || form.dataset.msgError || '';
 					message.className = 'bcf__msg bcf__msg--err';
 				}
 			} catch ( error ) {
 				message.removeAttribute( 'hidden' );
-				message.textContent = 'Lỗi kết nối.';
+				message.textContent = form.dataset.msgNetwork || '';
 				message.className = 'bcf__msg bcf__msg--err';
 			} finally {
 				button.classList.remove( 'bcf__btn--loading' );
