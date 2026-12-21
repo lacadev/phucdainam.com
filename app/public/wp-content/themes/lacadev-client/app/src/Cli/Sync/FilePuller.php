@@ -141,7 +141,7 @@ class FilePuller
 
             // Kiểm tra cảnh báo nếu path là parent theme lacadev-client
             if (str_contains($relPath, 'themes/lacadev-client')) {
-                $warnings[] = __('CHÚ Ý: lacadev-client là theme cha dùng chung cho nhiều site. Nếu có thay đổi, hãy sửa tại bản gốc ~/Documents/wordpress/lacadev-client rồi đồng bộ sang các site khác, không nên chỉ sửa ở site này.', 'laca');
+                $warnings[] = __('CHÚ Ý: lacadev-client là theme cha dùng chung cho nhiều site. Nếu có thay đổi, hãy sửa tại bản gốc ~/Documents/wordpress/lacadev/app/public/wp-content/themes/lacadev-client rồi đồng bộ sang các site khác, không nên chỉ sửa ở site này.', 'laca');
             }
         }
 

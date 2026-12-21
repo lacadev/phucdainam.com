@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit5535de50cb51bb3aff884d02687f512c
+class ComposerStaticInit1c72717c107d8921f4f37cefae4b327c
 {
     public static $files = array (
         '0e6d7bf4a5811bfa5cf40c5ccd6fae6a' => __DIR__ . '/..' . '/symfony/polyfill-mbstring/bootstrap.php',
@@ -398,6 +398,7 @@ class ComposerStaticInit5535de50cb51bb3aff884d02687f512c
         'App\\Features\\ContactForm\\ContactFormManager' => __DIR__ . '/../..' . '/app/src/Features/ContactForm/ContactFormManager.php',
         'App\\Features\\ContactForm\\ContactFormPopupSettings' => __DIR__ . '/../..' . '/app/src/Features/ContactForm/ContactFormPopupSettings.php',
         'App\\Features\\ContactForm\\FooterContactHandler' => __DIR__ . '/../..' . '/app/src/Features/ContactForm/FooterContactHandler.php',
+        'App\\Features\\ContactForm\\SubmissionRetention' => __DIR__ . '/../..' . '/app/src/Features/ContactForm/SubmissionRetention.php',
         'App\\Features\\Dev\\LocalMediaProxy' => __DIR__ . '/../..' . '/app/src/Features/Dev/LocalMediaProxy.php',
         'App\\Features\\DiscordHub\\ActivityLog' => __DIR__ . '/../..' . '/app/src/Features/DiscordHub/ActivityLog.php',
         'App\\Features\\DiscordHub\\AdminPage' => __DIR__ . '/../..' . '/app/src/Features/DiscordHub/AdminPage.php',
@@ -442,6 +443,10 @@ class ComposerStaticInit5535de50cb51bb3aff884d02687f512c
         'App\\Features\\DynamicCPT\\DynamicCptMetaEditor' => __DIR__ . '/../..' . '/app/src/Features/DynamicCPT/DynamicCptMetaEditor.php',
         'App\\Features\\DynamicCPT\\DynamicCptTemplateGenerator' => __DIR__ . '/../..' . '/app/src/Features/DynamicCPT/DynamicCptTemplateGenerator.php',
         'App\\Features\\ExitIntentPopup' => __DIR__ . '/../..' . '/app/src/Features/ExitIntentPopup.php',
+        'App\\Features\\FrontendChatbot\\ChatbotFaq' => __DIR__ . '/../..' . '/app/src/Features/FrontendChatbot/ChatbotFaq.php',
+        'App\\Features\\FrontendChatbot\\ChatbotLead' => __DIR__ . '/../..' . '/app/src/Features/FrontendChatbot/ChatbotLead.php',
+        'App\\Features\\FrontendChatbot\\ChatbotLive' => __DIR__ . '/../..' . '/app/src/Features/FrontendChatbot/ChatbotLive.php',
+        'App\\Features\\FrontendChatbot\\ChatbotLog' => __DIR__ . '/../..' . '/app/src/Features/FrontendChatbot/ChatbotLog.php',
         'App\\Features\\FrontendChatbot\\FrontendChatbotHandler' => __DIR__ . '/../..' . '/app/src/Features/FrontendChatbot/FrontendChatbotHandler.php',
         'App\\Features\\GoogleServices\\Chart' => __DIR__ . '/../..' . '/app/src/Features/GoogleServices/Chart.php',
         'App\\Features\\GoogleServices\\DateRange' => __DIR__ . '/../..' . '/app/src/Features/GoogleServices/DateRange.php',
@@ -596,6 +601,54 @@ class ComposerStaticInit5535de50cb51bb3aff884d02687f512c
         'App\\Features\\PostAudio\\Providers\\TtsProviderInterface' => __DIR__ . '/../..' . '/app/src/Features/PostAudio/Providers/TtsProviderInterface.php',
         'App\\Features\\PostAudio\\TextExtractor' => __DIR__ . '/../..' . '/app/src/Features/PostAudio/TextExtractor.php',
         'App\\Features\\RelatedPosts' => __DIR__ . '/../..' . '/app/src/Features/RelatedPosts.php',
+        'App\\Features\\Shop\\Checkout\\PaypalFee' => __DIR__ . '/../..' . '/app/src/Features/Shop/Checkout/PaypalFee.php',
+        'App\\Features\\Shop\\Checkout\\PaypalUsd' => __DIR__ . '/../..' . '/app/src/Features/Shop/Checkout/PaypalUsd.php',
+        'App\\Features\\Shop\\Order\\OrderLocale' => __DIR__ . '/../..' . '/app/src/Features/Shop/Order/OrderLocale.php',
+        'App\\Features\\Shop\\Order\\OrderStatuses' => __DIR__ . '/../..' . '/app/src/Features/Shop/Order/OrderStatuses.php',
+        'App\\Features\\Shop\\Order\\OrderTrackingGuard' => __DIR__ . '/../..' . '/app/src/Features/Shop/Order/OrderTrackingGuard.php',
+        'App\\Features\\Shop\\Order\\UnpaidCanceller' => __DIR__ . '/../..' . '/app/src/Features/Shop/Order/UnpaidCanceller.php',
+        'App\\Features\\Shop\\Payment\\BankTransfer' => __DIR__ . '/../..' . '/app/src/Features/Shop/Payment/BankTransfer.php',
+        'App\\Features\\Shop\\Payment\\SepayWebhook' => __DIR__ . '/../..' . '/app/src/Features/Shop/Payment/SepayWebhook.php',
+        'App\\Features\\Shop\\Shipping\\Admin\\CustomsFields' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Admin/CustomsFields.php',
+        'App\\Features\\Shop\\Shipping\\Admin\\ShippingMetaBox' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Admin/ShippingMetaBox.php',
+        'App\\Features\\Shop\\Shipping\\CarrierRegistry' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/CarrierRegistry.php',
+        'App\\Features\\Shop\\Shipping\\Carriers\\DhlCarrier' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Carriers/DhlCarrier.php',
+        'App\\Features\\Shop\\Shipping\\Carriers\\DhlClient' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Carriers/DhlClient.php',
+        'App\\Features\\Shop\\Shipping\\Carriers\\GhnAddress' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Carriers/GhnAddress.php',
+        'App\\Features\\Shop\\Shipping\\Carriers\\GhnCarrier' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Carriers/GhnCarrier.php',
+        'App\\Features\\Shop\\Shipping\\Carriers\\UpsCarrier' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Carriers/UpsCarrier.php',
+        'App\\Features\\Shop\\Shipping\\Carriers\\UpsClient' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Carriers/UpsClient.php',
+        'App\\Features\\Shop\\Shipping\\Carriers\\VtpAddress' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Carriers/VtpAddress.php',
+        'App\\Features\\Shop\\Shipping\\Carriers\\VtpCarrier' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Carriers/VtpCarrier.php',
+        'App\\Features\\Shop\\Shipping\\Carriers\\VtpClient' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Carriers/VtpClient.php',
+        'App\\Features\\Shop\\Shipping\\Contracts\\Carrier' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Contracts/Carrier.php',
+        'App\\Features\\Shop\\Shipping\\DTO\\Package' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/DTO/Package.php',
+        'App\\Features\\Shop\\Shipping\\DTO\\Rate' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/DTO/Rate.php',
+        'App\\Features\\Shop\\Shipping\\DTO\\Shipment' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/DTO/Shipment.php',
+        'App\\Features\\Shop\\Shipping\\DTO\\TrackingEvent' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/DTO/TrackingEvent.php',
+        'App\\Features\\Shop\\Shipping\\Emails\\EmailShipped' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Emails/EmailShipped.php',
+        'App\\Features\\Shop\\Shipping\\Front\\OrderTracking' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Front/OrderTracking.php',
+        'App\\Features\\Shop\\Shipping\\Http' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Http.php',
+        'App\\Features\\Shop\\Shipping\\Methods\\ApiShippingMethod' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Methods/ApiShippingMethod.php',
+        'App\\Features\\Shop\\Shipping\\Methods\\DhlShippingMethod' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Methods/DhlShippingMethod.php',
+        'App\\Features\\Shop\\Shipping\\Methods\\GhnShippingMethod' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Methods/GhnShippingMethod.php',
+        'App\\Features\\Shop\\Shipping\\Methods\\UpsShippingMethod' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Methods/UpsShippingMethod.php',
+        'App\\Features\\Shop\\Shipping\\Methods\\VtpShippingMethod' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/Methods/VtpShippingMethod.php',
+        'App\\Features\\Shop\\Shipping\\PackageBuilder' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/PackageBuilder.php',
+        'App\\Features\\Shop\\Shipping\\ShipmentService' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/ShipmentService.php',
+        'App\\Features\\Shop\\Shipping\\ShippingWebhook' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/ShippingWebhook.php',
+        'App\\Features\\Shop\\Shipping\\VnAddressFields' => __DIR__ . '/../..' . '/app/src/Features/Shop/Shipping/VnAddressFields.php',
+        'App\\Features\\Shop\\ShopModule' => __DIR__ . '/../..' . '/app/src/Features/Shop/ShopModule.php',
+        'App\\Features\\Shop\\Support\\LegacyAliases' => __DIR__ . '/../..' . '/app/src/Features/Shop/Support/LegacyAliases.php',
+        'App\\Features\\Shop\\Support\\Money' => __DIR__ . '/../..' . '/app/src/Features/Shop/Support/Money.php',
+        'App\\Features\\Shop\\Support\\Names' => __DIR__ . '/../..' . '/app/src/Features/Shop/Support/Names.php',
+        'App\\Features\\Shop\\Support\\OrderLock' => __DIR__ . '/../..' . '/app/src/Features/Shop/Support/OrderLock.php',
+        'App\\Features\\Shop\\Support\\ShopAssets' => __DIR__ . '/../..' . '/app/src/Features/Shop/Support/ShopAssets.php',
+        'App\\Features\\Shop\\Support\\ShopGuide' => __DIR__ . '/../..' . '/app/src/Features/Shop/Support/ShopGuide.php',
+        'App\\Features\\Shop\\Support\\ShopHealth' => __DIR__ . '/../..' . '/app/src/Features/Shop/Support/ShopHealth.php',
+        'App\\Features\\Shop\\Support\\ShopHealthAjax' => __DIR__ . '/../..' . '/app/src/Features/Shop/Support/ShopHealthAjax.php',
+        'App\\Features\\Shop\\Support\\ShopHealthPage' => __DIR__ . '/../..' . '/app/src/Features/Shop/Support/ShopHealthPage.php',
+        'App\\Features\\Shop\\Support\\ShopSettings' => __DIR__ . '/../..' . '/app/src/Features/Shop/Support/ShopSettings.php',
         'App\\Helpers\\ClientIp' => __DIR__ . '/../..' . '/app/src/Helpers/ClientIp.php',
         'App\\Helpers\\Crypto' => __DIR__ . '/../..' . '/app/src/Helpers/Crypto.php',
         'App\\Helpers\\OptionDefaults' => __DIR__ . '/../..' . '/app/src/Helpers/OptionDefaults.php',
@@ -621,6 +674,7 @@ class ComposerStaticInit5535de50cb51bb3aff884d02687f512c
         'App\\Settings\\EmailLog\\EmailLogManager' => __DIR__ . '/../..' . '/app/src/Settings/EmailLog/EmailLogManager.php',
         'App\\Settings\\EmailLog\\EmailLogTable' => __DIR__ . '/../..' . '/app/src/Settings/EmailLog/EmailLogTable.php',
         'App\\Settings\\FakerData' => __DIR__ . '/../..' . '/app/src/Settings/FakerData.php',
+        'App\\Settings\\LacaAdmin\\ConfigGuidePage' => __DIR__ . '/../..' . '/app/src/Settings/LacaAdmin/ConfigGuidePage.php',
         'App\\Settings\\LacaAdmin\\CptMenuGrouper' => __DIR__ . '/../..' . '/app/src/Settings/LacaAdmin/CptMenuGrouper.php',
         'App\\Settings\\LacaAdmin\\GoogleServicesPage' => __DIR__ . '/../..' . '/app/src/Settings/LacaAdmin/GoogleServicesPage.php',
         'App\\Settings\\LacaAdmin\\LacaAdminMenuOrganizer' => __DIR__ . '/../..' . '/app/src/Settings/LacaAdmin/LacaAdminMenuOrganizer.php',
@@ -672,9 +726,21 @@ class ComposerStaticInit5535de50cb51bb3aff884d02687f512c
         'App\\Settings\\Security\\SecurityHeaders' => __DIR__ . '/../..' . '/app/src/Settings/Security/SecurityHeaders.php',
         'App\\Settings\\Security\\SecurityManager' => __DIR__ . '/../..' . '/app/src/Settings/Security/SecurityManager.php',
         'App\\Settings\\Security\\SuperUserGuard' => __DIR__ . '/../..' . '/app/src/Settings/Security/SuperUserGuard.php',
+        'App\\Settings\\Security\\SuperUserVisibility' => __DIR__ . '/../..' . '/app/src/Settings/Security/SuperUserVisibility.php',
         'App\\Settings\\Security\\SvgUploadGuard' => __DIR__ . '/../..' . '/app/src/Settings/Security/SvgUploadGuard.php',
+        'App\\Settings\\Security\\TrafficMonitor\\CoreChecksum' => __DIR__ . '/../..' . '/app/src/Settings/Security/TrafficMonitor/CoreChecksum.php',
+        'App\\Settings\\Security\\TrafficMonitor\\IpBlocklist' => __DIR__ . '/../..' . '/app/src/Settings/Security/TrafficMonitor/IpBlocklist.php',
+        'App\\Settings\\Security\\TrafficMonitor\\NetworkTypeScanner' => __DIR__ . '/../..' . '/app/src/Settings/Security/TrafficMonitor/NetworkTypeScanner.php',
+        'App\\Settings\\Security\\TrafficMonitor\\RequestFirewall' => __DIR__ . '/../..' . '/app/src/Settings/Security/TrafficMonitor/RequestFirewall.php',
+        'App\\Settings\\Security\\TrafficMonitor\\TrafficAdminPage' => __DIR__ . '/../..' . '/app/src/Settings/Security/TrafficMonitor/TrafficAdminPage.php',
+        'App\\Settings\\Security\\TrafficMonitor\\TrafficClassifier' => __DIR__ . '/../..' . '/app/src/Settings/Security/TrafficMonitor/TrafficClassifier.php',
+        'App\\Settings\\Security\\TrafficMonitor\\TrafficDigest' => __DIR__ . '/../..' . '/app/src/Settings/Security/TrafficMonitor/TrafficDigest.php',
+        'App\\Settings\\Security\\TrafficMonitor\\TrafficSettings' => __DIR__ . '/../..' . '/app/src/Settings/Security/TrafficMonitor/TrafficSettings.php',
+        'App\\Settings\\Security\\TrafficMonitor\\TrafficTable' => __DIR__ . '/../..' . '/app/src/Settings/Security/TrafficMonitor/TrafficTable.php',
+        'App\\Settings\\Security\\TrafficMonitor\\TrafficTracker' => __DIR__ . '/../..' . '/app/src/Settings/Security/TrafficMonitor/TrafficTracker.php',
         'App\\Settings\\Security\\TwoFactorAuth' => __DIR__ . '/../..' . '/app/src/Settings/Security/TwoFactorAuth.php',
         'App\\Settings\\Security\\UserEnumerationGuard' => __DIR__ . '/../..' . '/app/src/Settings/Security/UserEnumerationGuard.php',
+        'App\\Settings\\SuperUser' => __DIR__ . '/../..' . '/app/src/Settings/SuperUser.php',
         'App\\Settings\\ThemeSettings' => __DIR__ . '/../..' . '/app/src/Settings/ThemeSettings.php',
         'App\\Settings\\ThemeSnapshot' => __DIR__ . '/../..' . '/app/src/Settings/ThemeSnapshot.php',
         'App\\Settings\\ThemeUpdater' => __DIR__ . '/../..' . '/app/src/Settings/ThemeUpdater.php',
@@ -1279,6 +1345,7 @@ class ComposerStaticInit5535de50cb51bb3aff884d02687f512c
         'GuzzleHttp\\Promise\\PromisorInterface' => __DIR__ . '/..' . '/guzzlehttp/promises/src/PromisorInterface.php',
         'GuzzleHttp\\Promise\\RejectedPromise' => __DIR__ . '/..' . '/guzzlehttp/promises/src/RejectedPromise.php',
         'GuzzleHttp\\Promise\\RejectionException' => __DIR__ . '/..' . '/guzzlehttp/promises/src/RejectionException.php',
+        'GuzzleHttp\\Promise\\State' => __DIR__ . '/..' . '/guzzlehttp/promises/src/State.php',
         'GuzzleHttp\\Promise\\TaskQueue' => __DIR__ . '/..' . '/guzzlehttp/promises/src/TaskQueue.php',
         'GuzzleHttp\\Promise\\TaskQueueInterface' => __DIR__ . '/..' . '/guzzlehttp/promises/src/TaskQueueInterface.php',
         'GuzzleHttp\\Promise\\Utils' => __DIR__ . '/..' . '/guzzlehttp/promises/src/Utils.php',
@@ -2351,6 +2418,7 @@ class ComposerStaticInit5535de50cb51bb3aff884d02687f512c
         'PhpOffice\\PhpSpreadsheet\\Shared\\OLERead' => __DIR__ . '/..' . '/phpoffice/phpspreadsheet/src/PhpSpreadsheet/Shared/OLERead.php',
         'PhpOffice\\PhpSpreadsheet\\Shared\\OLE\\ChainedBlockStream' => __DIR__ . '/..' . '/phpoffice/phpspreadsheet/src/PhpSpreadsheet/Shared/OLE/ChainedBlockStream.php',
         'PhpOffice\\PhpSpreadsheet\\Shared\\OLE\\PPS' => __DIR__ . '/..' . '/phpoffice/phpspreadsheet/src/PhpSpreadsheet/Shared/OLE/PPS.php',
+        'PhpOffice\\PhpSpreadsheet\\Shared\\OLE\\PPSTreeNode' => __DIR__ . '/..' . '/phpoffice/phpspreadsheet/src/PhpSpreadsheet/Shared/OLE/PPSTreeNode.php',
         'PhpOffice\\PhpSpreadsheet\\Shared\\OLE\\PPS\\File' => __DIR__ . '/..' . '/phpoffice/phpspreadsheet/src/PhpSpreadsheet/Shared/OLE/PPS/File.php',
         'PhpOffice\\PhpSpreadsheet\\Shared\\OLE\\PPS\\Root' => __DIR__ . '/..' . '/phpoffice/phpspreadsheet/src/PhpSpreadsheet/Shared/OLE/PPS/Root.php',
         'PhpOffice\\PhpSpreadsheet\\Shared\\PasswordHasher' => __DIR__ . '/..' . '/phpoffice/phpspreadsheet/src/PhpSpreadsheet/Shared/PasswordHasher.php',
@@ -3043,10 +3111,10 @@ class ComposerStaticInit5535de50cb51bb3aff884d02687f512c
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit5535de50cb51bb3aff884d02687f512c::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit5535de50cb51bb3aff884d02687f512c::$prefixDirsPsr4;
-            $loader->prefixesPsr0 = ComposerStaticInit5535de50cb51bb3aff884d02687f512c::$prefixesPsr0;
-            $loader->classMap = ComposerStaticInit5535de50cb51bb3aff884d02687f512c::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit1c72717c107d8921f4f37cefae4b327c::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit1c72717c107d8921f4f37cefae4b327c::$prefixDirsPsr4;
+            $loader->prefixesPsr0 = ComposerStaticInit1c72717c107d8921f4f37cefae4b327c::$prefixesPsr0;
+            $loader->classMap = ComposerStaticInit1c72717c107d8921f4f37cefae4b327c::$classMap;
 
         }, null, ClassLoader::class);
     }

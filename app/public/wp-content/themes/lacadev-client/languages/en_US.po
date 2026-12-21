@@ -725,6 +725,10 @@ msgstr ""
 msgid "soạn bằng Block Editor, hiện ở đầu trang archive — giống Shop page của WooCommerce"
 msgstr ""
 
+#: app/src/Features/DynamicCPT/DynamicCptAdminPage.php:294
+msgid "Chọn Page ở 1 ngôn ngữ — trang archive tự dùng bản dịch của Page theo ngôn ngữ đang xem."
+msgstr "Select a Page in one language — the archive page automatically uses the Page translation matching the current language."
+
 #: app/src/Features/DynamicCPT/DynamicCptAdminPage.php:299
 msgid "— Không dùng —"
 msgstr ""

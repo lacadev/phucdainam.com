@@ -87,6 +87,31 @@ add_action('init', function () {
 });
 
 /**
+ * Form liên hệ: tự xoá submission cũ (mặc định 90 ngày) — đăng ký ở mọi ngữ
+ * cảnh vì WP-Cron chạy ngoài admin.
+ */
+if (class_exists('\\App\\Features\\ContactForm\\SubmissionRetention')) {
+    (new \App\Features\ContactForm\SubmissionRetention())->register();
+}
+
+/**
+ * Module tự động hoá đơn hàng WooCommerce (thanh toán, vận chuyển, theo dõi đơn).
+ * Chạy ngay lúc nạp file để giữ đúng thời điểm đăng ký hook trước `after_setup_theme`.
+ */
+if (class_exists('\App\Features\Shop\ShopModule')) {
+    \App\Features\Shop\ShopModule::boot();
+}
+
+/**
+ * Hướng dẫn cấu hình Laca Admin + Laca SEO (Laca Admin → Bắt đầu, menu HD Sử dụng).
+ */
+add_action('init', function () {
+    if (is_admin() && class_exists('\App\Settings\LacaAdmin\ConfigGuidePage')) {
+        (new \App\Settings\LacaAdmin\ConfigGuidePage())->register();
+    }
+});
+
+/**
  * Checklist phát hành production — đầu trang Laca Admin (chỉ Super User).
  */
 add_action('init', function () {
@@ -478,6 +503,40 @@ add_action('init', function () {
 add_action('init', function () {
     if (class_exists('\App\Settings\Security\SecurityManager')) {
         (new \App\Settings\Security\SecurityManager())->init();
+    }
+});
+
+/**
+ * Giám sát truy cập & chặn IP (port từ plugin Lamvt WP Security Monitor).
+ * Bỏ qua khi plugin còn bật hoặc bật kill-switch LACA_TM_DISABLE để không ghi/chặn 2 lần.
+ */
+add_action('after_setup_theme', function () {
+    if (defined('LBM_PATH') || (defined('LACA_TM_DISABLE') && LACA_TM_DISABLE)) {
+        return;
+    }
+    if (class_exists('\App\Settings\Security\TrafficMonitor\IpBlocklist')) {
+        (new \App\Settings\Security\TrafficMonitor\IpBlocklist())->register();
+    }
+    if (class_exists('\App\Settings\Security\TrafficMonitor\TrafficTable')) {
+        (new \App\Settings\Security\TrafficMonitor\TrafficTable())->register();
+    }
+    if (class_exists('\App\Settings\Security\TrafficMonitor\TrafficTracker')) {
+        (new \App\Settings\Security\TrafficMonitor\TrafficTracker())->register();
+    }
+    if (class_exists('\App\Settings\Security\TrafficMonitor\RequestFirewall')) {
+        (new \App\Settings\Security\TrafficMonitor\RequestFirewall())->register();
+    }
+    if (class_exists('\App\Settings\Security\TrafficMonitor\TrafficDigest')) {
+        (new \App\Settings\Security\TrafficMonitor\TrafficDigest())->register();
+    }
+    if (class_exists('\App\Settings\Security\TrafficMonitor\NetworkTypeScanner')) {
+        (new \App\Settings\Security\TrafficMonitor\NetworkTypeScanner())->register();
+    }
+}, 0);
+
+add_action('init', function () {
+    if (is_admin() && class_exists('\App\Settings\Security\TrafficMonitor\TrafficAdminPage')) {
+        (new \App\Settings\Security\TrafficMonitor\TrafficAdminPage())->register();
     }
 });
 

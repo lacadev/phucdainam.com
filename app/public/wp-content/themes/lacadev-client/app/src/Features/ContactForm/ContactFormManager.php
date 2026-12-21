@@ -67,7 +67,7 @@ class ContactFormManager
         add_action('admin_post_laca_cf_export_csv', [$this, 'handleExportCsv']);
         add_action('admin_post_laca_cf_save_popup_defaults', [$this, 'handleSavePopupDefaults']);
         // Nút "✨ Dịch bằng AI" trong khối "🌐 Dịch" của builder — tái dùng
-        // AITranslationHandler có sẵn (Laca Admin > AI Translation), KHÔNG
+        // AITranslationHandler có sẵn (Laca Admin > AI & API Key), KHÔNG
         // phải tính năng dịch riêng mới. Gợi ý AI, admin vẫn sửa tay được.
         add_action('wp_ajax_laca_cf_ai_translate_field', [$this, 'handleAjaxTranslateField']);
     }
@@ -405,6 +405,10 @@ class ContactFormManager
                     ],
                 ]); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>;
             </script>
+
+            <?php if (class_exists(SubmissionRetention::class)) {
+                SubmissionRetention::renderSettingsForm();
+            } ?>
 
             <?php if ($message): ?>
                 <div class="laca-cf-notice laca-cf-notice--<?php echo esc_attr($message['type']); ?>">
@@ -902,6 +906,9 @@ class ContactFormManager
         $perPage = 20;
         $subs    = ContactFormTable::getSubmissions($formId, $page, $perPage);
         $total   = ContactFormTable::countSubmissions($formId);
+        // Mở trang xem = đã đọc. Lấy $subs TRƯỚC khi đánh dấu nên các dòng
+        // mới vẫn được tô nổi (laca-cf-row-unread) trong lần xem này.
+        ContactFormTable::markAllRead($formId);
         $pages   = (int) ceil($total / $perPage);
         $fields  = self::extractFlatFields($form);
         $message = $this->getFlashMessage();
@@ -1323,7 +1330,7 @@ class ContactFormManager
     /**
      * AJAX: dịch label/placeholder/other_label/content/options của 1 field
      * sang ngôn ngữ đích bằng AI (tái dùng AITranslationHandler có sẵn ở
-     * Laca Admin > AI Translation — cùng API key/provider dùng để dịch bài
+     * Laca Admin > AI & API Key — cùng API key/provider dùng để dịch bài
      * viết). Chỉ trả về gợi ý, admin bấm nút mới gọi và vẫn sửa tay được
      * sau đó — không tự động ghi đè khi lưu form.
      */
@@ -1547,6 +1554,7 @@ class ContactFormManager
             'marked_read' => ['type' => 'success', 'text' => 'Đã đánh dấu đã đọc.'],
             'error_name' => ['type' => 'error', 'text' => 'Vui lòng nhập tên form.'],
             'popup_saved' => ['type' => 'success', 'text' => 'Đã lưu cài đặt Popup chung.'],
+            'retention_saved' => ['type' => 'success', 'text' => __('Đã lưu thời gian giữ submission và dọn bản cũ.', 'laca')],
         ];
         return $map[$msg] ?? null;
     }

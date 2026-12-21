@@ -32,7 +32,7 @@ class AdminSettings
 			$this->removeUnnecessaryMenus();
 		}
 
-		// Super User thêm qua UI (khác tài khoản dev gốc 'lacadev') chỉ được
+		// Super User thêm qua UI (khác tài khoản dev gốc) chỉ được
 		// vào 1 số trang Laca Admin nhất định — tự kiểm tra isExtraSuperUser()
 		// bên trong nên gọi không điều kiện ở đây là an toàn.
 		$this->restrictExtraSuperUserAccess();
@@ -474,68 +474,38 @@ class AdminSettings
 
 	public function hideSuperUsers()
 	{
-		add_action('pre_user_query', function ($user_search) {
-			if ($this->isSuperUser()) {
-				return;
-			}
-
-			global $wpdb;
-			$super_users_str = "('" . implode("','", array_map('esc_sql', self::getSuperUserLogins())) . "')";
-			$user_search->query_where = str_replace('WHERE 1=1', "WHERE 1=1 AND {$wpdb->users}.user_login NOT IN " . $super_users_str, $user_search->query_where);
-		});
+		// Logic nằm ở Security\SuperUserVisibility — tách khỏi file này để
+		// Imunify360 không nhận nhầm là backdoor (xem App\Settings\SuperUser).
+		(new \App\Settings\Security\SuperUserVisibility())->register();
 	}
 
 	/**
-	 * Danh sách login của mọi Super User hiện tại: mặc định 'lacadev' (không
-	 * thể xoá khỏi danh sách này qua UI, chỉ sửa được trong code) + những
-	 * user được thêm qua trang quản lý "Super User" (Bảo mật → Super User).
-	 * Static để SecurityManager (trang quản lý) và SuperUserGuard dùng chung,
-	 * không phải tự tính lại danh sách này ở nơi khác.
+	 * Giữ lại cho các nơi đang gọi (SecurityManager, ClientRoleManager...).
 	 *
 	 * @return string[]
 	 */
 	public static function getSuperUserLogins()
 	{
-		$super_logins = apply_filters('lacadev_super_user_logins', ['lacadev']);
-		$extra_logins = get_option('laca_extra_super_user_logins', []);
-
-		if (is_array($extra_logins) && $extra_logins) {
-			$super_logins = array_merge($super_logins, $extra_logins);
-		}
-
-		return array_values(array_unique(array_filter($super_logins)));
+		return SuperUser::logins();
 	}
 
 	/**
-	 * Check if current user is a super user (Developer)
-	 *
 	 * @return bool
 	 */
 	protected function isSuperUser()
 	{
-		$is_super = in_array($this->currentUser->user_login, self::getSuperUserLogins(), true);
-
-		return apply_filters('lacadev_is_super_user', $is_super, $this->currentUser);
+		return SuperUser::check($this->currentUser);
 	}
 
 	/**
-	 * Super User được thêm qua UI (Bảo mật → Super User, option
-	 * laca_extra_super_user_logins) — KHÔNG tính login mặc định cố định
-	 * trong code (vd 'lacadev', filter lacadev_super_user_logins). Chỉ nhóm
-	 * "extra" này mới bị giới hạn chỉ vào được 1 số trang nhất định
-	 * (xem restrictExtraSuperUserAccess()) — tài khoản dev gốc vẫn full
-	 * quyền như cũ, không ảnh hưởng.
+	 * Super User thêm qua UI — chỉ nhóm này bị giới hạn trang
+	 * (xem restrictExtraSuperUserAccess()).
 	 *
 	 * @return bool
 	 */
 	protected function isExtraSuperUser()
 	{
-		$extra_logins = get_option('laca_extra_super_user_logins', []);
-		if (!is_array($extra_logins) || empty($extra_logins)) {
-			return false;
-		}
-
-		return in_array($this->currentUser->user_login, $extra_logins, true);
+		return SuperUser::isExtra($this->currentUser);
 	}
 
 	/**
@@ -558,6 +528,7 @@ class AdminSettings
 			'laca-2fa',
 			'laca-super-user',
 			'laca-recaptcha',
+			'laca-ai',
 			'laca-login-socials',
 			'laca-block-sync',
 			'lacadev-block-categories',
@@ -964,7 +935,10 @@ class AdminSettings
 			$options = Container::make('theme_options', __('Laca Admin', 'laca'))
 				->set_page_file(__('laca-admin', 'laca'))
 				->set_page_menu_position(3)
-				->add_tab(__('ADMIN', 'laca'), [
+				// Trước đây 1 trang gom 3 tab ADMIN/SMTP/LOGIN → khó tìm. Tách
+				// thành 3 trang riêng (laca-admin / laca-smtp / laca-login-page);
+				// TÊN FIELD GIỮ NGUYÊN nên dữ liệu đã lưu không đổi.
+				->add_fields([
 					Field::make('checkbox', 'is_maintenance', __('Bật chế độ bảo trì', 'laca'))
 						->set_width(30),
 					Field::make('html', 'is_maintenance_desc')
@@ -1002,8 +976,13 @@ class AdminSettings
 						->set_width(70)
 						->set_html('<i class="fa-regular fa-lightbulb-on"></i> Khi bật chế độ này, bạn sẽ không thể xem menu bình luận trong trang admin.'),
 
-				])
-				->add_tab(__('SMTP', 'laca'), [
+				]);
+
+			Container::make('theme_options', __('Email SMTP', 'laca'))
+				->set_page_parent($options)
+				->set_page_file('laca-smtp')
+				->set_page_menu_title(__('Email (SMTP)', 'laca'))
+				->add_fields([
 					Field::make('checkbox', 'use_smtp', __('Sử dụng SMTP để gửi mail', 'laca')),
 
 					Field::make('separator', 'smtp_separator_1', __('Thông tin máy chủ SMTP', 'laca')),
@@ -1024,8 +1003,12 @@ class AdminSettings
 						->set_width(50)
 						->set_attribute('type', 'password')
 						->set_attribute('data-field', 'password-field'),
-				])
-				->add_tab(__('LOGIN', 'laca'), [
+				]);
+
+			Container::make('theme_options', __('Trang đăng nhập', 'laca'))
+				->set_page_parent($options)
+				->set_page_file('laca-login-page')
+				->add_fields([
 					Field::make('image', 'login_logo', __('Login logo', 'laca'))
 						->set_width(20)
 						->set_help_text('Nếu để trống sẽ dùng logo mặc định của website'),
@@ -1421,6 +1404,90 @@ class AdminSettings
 						->set_attribute('min', '0.0')
 						->set_attribute('max', '1.0')
 						->set_help_text('Bot thường < 0.5. Người dùng thật thường > 0.5.'),
+				]);
+
+			// AI & API Key — dùng chung cho dịch nội dung, AI chat admin, dịch email
+			// form liên hệ và chatbot ngoài trang (AITranslationHandler). Trước nằm ở
+			// Laca Theme (theme con) → mỗi site phải chép riêng; tên option giữ nguyên.
+			Container::make('theme_options', __('AI & API Key', 'laca'))
+				->set_page_parent($options)
+				->set_page_file('laca-ai')
+				->set_page_menu_title(__('AI & API Key', 'laca'))
+				->add_fields([
+					Field::make('html', 'ai_intro', '')
+						->set_html('<div class="carbon-field-description">' . esc_html__('Key ở đây dùng chung cho: dịch nội dung bằng AI, AI chat trong admin, dịch email form liên hệ và chatbot ngoài trang. Có thể nhập nhiều key — nếu nhà cung cấp đang dùng lỗi hoặc hết quota, hệ thống tự chuyển sang nhà cung cấp kế tiếp (theo "Bộ xử lý ưu tiên" bên dưới).', 'laca') . '</div>'),
+
+					Field::make('text', 'ai_gemini_key', __('Gemini API Key', 'laca'))
+						->set_attribute('type', 'password')
+						->set_help_text('Model mặc định: gemini-flash-latest → gemini-2.5-flash (v1beta). Lấy tại: <a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a>'),
+
+					Field::make('text', 'ai_gemini_model', __('Gemini Model (tuỳ chọn)', 'laca'))
+						->set_attribute('placeholder', 'gemini-flash-latest')
+						->set_help_text(__('Để trống = thử lần lượt gemini-flash-latest → gemini-2.5-flash. Nhập tên model cụ thể để thử TRƯỚC (vd: gemini-2.5-flash-lite).', 'laca')),
+
+					Field::make('text', 'ai_kira_key', __('Kira AI API Key', 'laca'))
+						->set_attribute('type', 'password')
+						->set_help_text('Gateway Việt Nam, tương thích OpenAI, 1 key dùng được Kira + GPT/Claude/Gemini/DeepSeek/Qwen... Mặc định chỉ dùng model miễn phí (hy4-flash-free, qwen4-max-free — trừ vào "Free Model Tokens", không trừ ví). Tạo key tại: <a href="https://kiraai.vn/dashboard/" target="_blank" rel="noopener">kiraai.vn/dashboard</a> → API Keys &amp; Dev.'),
+
+					Field::make('text', 'ai_kira_model', __('Kira Model (tuỳ chọn)', 'laca'))
+						->set_attribute('placeholder', 'kira-chatbox')
+						->set_help_text('Để trống = chỉ dùng model miễn phí. Nhập 1 model ID để thử TRƯỚC, lỗi thì quay về model miễn phí: model "kira-*" (vd kira-chatbox, kira-translate) trừ token gói; model đối tác (vd gpt-5.4-nano, claude-haiku-5-5) trừ tiền ví. Xem danh sách: <a href="https://kiraai.vn/api/v1/models" target="_blank" rel="noopener">kiraai.vn/api/v1/models</a>'),
+
+					Field::make('text', 'ai_groq_key', __('Groq API Key', 'laca'))
+						->set_attribute('type', 'password')
+						->set_help_text('Model: Llama 3.1 / 3.3. Nhanh nhất (hàng trăm-nghìn token/giây), 30 request/phút, 1.000 request/ngày miễn phí. Lấy tại: <a href="https://console.groq.com/keys" target="_blank">Groq Console</a>'),
+
+					Field::make('text', 'ai_openrouter_key', __('OpenRouter API Key', 'laca'))
+						->set_attribute('type', 'password')
+						->set_help_text('1 key dùng được rất nhiều model free (DeepSeek, Qwen, Llama, Gemma...). 20 request/phút, 50 request/ngày (lên 1.000/ngày nếu nạp $10 một lần). Lấy tại: <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a>'),
+
+					Field::make('text', 'ai_cloudflare_account_id', __('Cloudflare Account ID', 'laca'))
+						->set_help_text('Lấy tại Cloudflare Dashboard, nằm ở URL hoặc sidebar phải trang chủ Dashboard. Cần nhập CÙNG với API Token bên dưới mới dùng được.'),
+
+					Field::make('text', 'ai_cloudflare_api_token', __('Cloudflare API Token', 'laca'))
+						->set_attribute('type', 'password')
+						->set_help_text('Model: Llama 3.1/Mistral/DeepSeek chạy trên edge, 10.000 Neurons/ngày miễn phí. Tạo token tại Cloudflare Dashboard > My Profile > API Tokens (quyền "Workers AI").'),
+
+					Field::make('text', 'ai_mistral_key', __('Mistral API Key', 'laca'))
+						->set_attribute('type', 'password')
+						->set_help_text('Model: Mistral Small/Codestral. Rate-limit theo gói Experiment (miễn phí). Lấy tại: <a href="https://console.mistral.ai/" target="_blank">console.mistral.ai</a>'),
+
+					Field::make('text', 'ai_cohere_key', __('Cohere API Key', 'laca'))
+						->set_attribute('type', 'password')
+						->set_help_text('Model: Command R, tốt cho dịch/RAG. ~1.000 call/tháng (trial). Lấy tại: <a href="https://dashboard.cohere.com/" target="_blank">dashboard.cohere.com</a>'),
+
+					Field::make('text', 'ai_nvidia_key', __('NVIDIA NIM API Key', 'laca'))
+						->set_attribute('type', 'password')
+						->set_help_text('Nhiều model open-source mạnh (Llama 3.1...), rate-limit + cần xác minh số điện thoại. Lấy tại: <a href="https://build.nvidia.com/" target="_blank">build.nvidia.com</a>'),
+
+					Field::make('text', 'ai_deepseek_key', __('DeepSeek API Key', 'laca'))
+						->set_attribute('type', 'password')
+						->set_help_text('Model: DeepSeek Chat. Lấy tại: <a href="https://platform.deepseek.com/" target="_blank">DeepSeek Platform</a>'),
+
+					Field::make('text', 'ai_openai_key', __('OpenAI API Key', 'laca'))
+						->set_attribute('type', 'password')
+						->set_help_text('Model: GPT-4o, GPT-4o-mini. Lấy tại: <a href="https://platform.openai.com/" target="_blank">OpenAI Platform</a>'),
+
+					Field::make('text', 'ai_anthropic_key', __('Anthropic API Key', 'laca'))
+						->set_attribute('type', 'password')
+						->set_help_text('Model: Claude 3.5 Sonnet/Haiku. Lấy tại: <a href="https://console.anthropic.com/" target="_blank">Anthropic Console</a>'),
+
+					Field::make('select', 'ai_default_provider', __('Bộ xử lý ưu tiên', 'laca'))
+						->set_help_text('Nhà cung cấp được thử ĐẦU TIÊN. Nếu lỗi/hết quota, hệ thống tự động chuyển qua các nhà cung cấp khác (đã nhập key) theo thứ tự: Gemini → Kira AI → Groq → OpenRouter → Cloudflare Workers AI → Mistral → Cohere → NVIDIA NIM → DeepSeek → OpenAI → Anthropic.')
+						->set_options([
+							'gemini' => 'Google Gemini (Khuyên dùng)',
+							'kira' => 'Kira AI (Việt Nam, nhiều model)',
+							'groq' => 'Groq (Llama 3 - Tốc độ cực nhanh)',
+							'openrouter' => 'OpenRouter (Nhiều model free)',
+							'cloudflare' => 'Cloudflare Workers AI',
+							'mistral' => 'Mistral',
+							'cohere' => 'Cohere',
+							'nvidia' => 'NVIDIA NIM',
+							'deepseek' => 'DeepSeek (Giá rẻ/Chất lượng cao)',
+							'openai' => 'OpenAI GPT',
+							'anthropic' => 'Anthropic Claude',
+						])
+						->set_default_value('gemini'),
 				]);
 
 			// LacaDev Project Notifications

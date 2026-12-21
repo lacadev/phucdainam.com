@@ -97,6 +97,7 @@ class CustomLoginManager
         }
 
         if ($pagenow === 'wp-login.php'
+            && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
             && $path !== $this->userTrailingslashit($path)
             && get_option('permalink_structure')
         ) {
@@ -120,6 +121,10 @@ class CustomLoginManager
                 exit;
             }
 
+            // require bên trong method → các biến wp-login.php vốn đọc ở
+            // phạm vi toàn cục thành biến cục bộ chưa gán (Undefined variable
+            // $user_login/$error in wp-login.php). Khai global như WPS Hide Login.
+            global $error, $interim_login, $action, $user_login;
             require ABSPATH . 'wp-login.php';
             exit;
         }
@@ -169,7 +174,10 @@ class CustomLoginManager
             return $url;
         }
 
-        return preg_replace('/wp-login\\.php/', $this->slug, $url, 1);
+        // Thêm "/" cuối theo permalink: form login gửi tới "/slug" (thiếu "/")
+        // sẽ dính redirect chuẩn hoá trailing slash → POST thành GET, mất
+        // log/pwd, đăng nhập lặng lẽ thất bại.
+        return preg_replace('/wp-login\\.php/', $this->userTrailingslashit($this->slug), $url, 1);
     }
 
     private function useTrailingSlashes(): bool
